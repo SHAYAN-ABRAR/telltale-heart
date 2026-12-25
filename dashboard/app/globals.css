@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/* Greys carry structure, the three colours only ever carry a status. */
+@theme static {
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
+  --color-canvas: #0a0a0b;
+  --color-panel: #121214;
+  --color-line: #18181b;
+  --color-edge: #2c2c31;
+  --color-ink: #ededef;
+  --color-soft: #a1a1aa;
+  --color-faint: #82828c;
+  --color-verified: #10b981;
+  --color-anomaly: #f59e0b;
+  --color-flag: #ef4444;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-canvas font-sans text-[13px] leading-5 text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  * {
+    scrollbar-color: var(--color-edge) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+/* Hashes, times and frame numbers: every digit takes the same width. */
+@utility figures {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "zero";
+}
+
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+  html {
+    color-scheme: light;
+  }
+  body {
+    background: white;
+    color: black;
+  }
+}
