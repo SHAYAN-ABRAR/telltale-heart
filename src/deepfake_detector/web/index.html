@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self' blob:; connect-src 'self' ws: wss:">
+  <title>Deepfake detector</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="preload" href="fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Deepfake detector</h1>
+    <div class="switch" role="group" aria-label="Source">
+      <button type="button" id="mode-file" aria-pressed="true">Video file</button>
+      <button type="button" id="mode-camera" aria-pressed="false">Webcam</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="viewer" aria-label="Video">
+      <div id="stage">
+        <video id="video" muted playsinline hidden></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <div id="drop">
+          <p class="invite">Drop a video here</p>
+          <label class="button strong">Choose a video<input type="file" id="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"></label>
+          <p class="hint">MP4, MOV or WebM. It is deleted right after the analysis.</p>
+        </div>
+        <div id="camera" hidden>
+          <p class="invite">Check the face in front of your webcam</p>
+          <button type="button" class="button strong" id="camera-start">Start webcam</button>
+          <p class="hint">Face the light and hold still. Nothing is recorded. Don't film a screen: a real person in a video can look like a deepfake there.</p>
+        </div>
+        <p id="unplayable" hidden>This browser can't play the file. The analysis below still works.</p>
+      </div>
+      <div id="transport" hidden>
+        <button type="button" class="button icon" id="play" aria-label="Play">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path class="play" d="M6 3.500v13l11-6.500z"/><path class="pause" d="M5 4h3.500v12H5zM11.500 4H15v12h-3.500z"/></svg>
+        </button>
+        <input type="range" id="seek" min="0" max="1" step="any" value="0" aria-label="Position in the video">
+        <span id="time">0:00</span>
+      </div>
+      <div id="actions">
+        <p id="status"></p>
+        <label class="check" id="outlines-label" hidden><input type="checkbox" id="outlines" checked> Outline regions</label>
+        <button type="button" class="button" id="cancel" hidden>Cancel</button>
+        <button type="button" class="button" id="camera-stop" hidden>Stop webcam</button>
+        <button type="button" class="button" id="replace" hidden>Open another video</button>
+      </div>
+      <progress id="progress" hidden aria-label="Analysis progress"></progress>
+    </section>
+
+    <section id="verdict">
+      <div id="intro">
+        <h2>A real face has one pulse</h2>
+        <p>Each heartbeat changes the colour of skin by a fraction you can't see. On a real face the forehead and both cheeks change together. A deepfake may not copy that.</p>
+        <h3>What gives a clear reading</h3>
+        <ul>
+          <li>One face, with the forehead and both cheeks in view</li>
+          <li>Steady, even light and little movement</li>
+          <li>10 seconds or more</li>
+          <li>Little compression. Shared videos usually lose the pulse, and then the result is inconclusive. The webcam keeps it.</li>
+        </ul>
+        <p class="hint">Your video goes no further than this app. MediaPipe, the part that finds the face, sends Google <a href="https://developers.google.com/edge/mediapipe/solutions/privacy">statistics about its use</a>, but no images.</p>
+      </div>
+      <div id="result" hidden>
+        <h2 id="word"></h2>
+        <p id="summary"></p>
+        <div id="scale" hidden>
+          <div class="track"><i id="marker"></i></div>
+          <div class="ends"><span>Deepfake</span><span id="score"></span><span>Real</span></div>
+        </div>
+        <p id="decider" hidden></p>
+        <table id="evidence" hidden>
+          <caption>Why</caption>
+          <thead><tr><th scope="col">Check</th><th scope="col">This face</th><th scope="col">Real face</th><th scope="col" aria-label="Points to"><div class="ends"><span>Deepfake</span><span>Real</span></div></th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div id="notes" hidden><h3>About this recording</h3><ul></ul></div>
+        <details id="meanings" hidden><summary>What the checks mean</summary><dl></dl></details>
+        <p class="caution">This is evidence, not proof. A good face swap can carry over the pulse of the video it was made from, and a real pulse can be too weak to see.</p>
+      </div>
+    </section>
+
+    <section id="pulse">
+      <div class="heading">
+        <h2>Pulse in each region</h2>
+        <div class="switch" role="group" aria-label="Extraction method">
+          <button type="button" id="method-pos" aria-pressed="true" title="Plane orthogonal to skin">POS</button>
+          <button type="button" id="method-chrom" aria-pressed="false" title="Chrominance">CHROM</button>
+        </div>
+      </div>
+      <div class="screen" id="strips">
+        <div id="lanes"></div>
+        <canvas id="waves" role="img" aria-label="Pulse waves of the forehead, left cheek and right cheek"></canvas>
+      </div>
+      <p class="reading" id="waves-reading"></p>
+    </section>
+
+    <section id="rates">
+      <h2>Heart-rate spectrum</h2>
+      <div class="screen"><canvas id="spectrum" role="img" aria-label="Strength of each heart rate, by region"></canvas></div>
+      <p class="reading" id="spectrum-reading">A Fourier transform shows which heart rates are present. One heart gives one shared peak.</p>
+    </section>
+
+    <section id="agreement">
+      <h2 id="matrix-title">Do the regions beat together?</h2>
+      <div class="screen"><table id="matrix" aria-labelledby="matrix-title"></table></div>
+      <p class="reading">Upper right: how closely two waves match, where 1 is identical. Lower left: one dot per heartbeat, at the top of the circle when both regions beat at the same moment.</p>
+    </section>
+  </main>
+  <div id="tooltip" role="tooltip" hidden></div>
+  <p id="said-status" class="spoken" role="status"></p>
+  <p id="said-verdict" class="spoken" role="status"></p>
+</body>
+</html>

@@ -1,0 +1,165 @@
+"""Signal processing, checked against traces whose pulse is known exactly."""
+
+import numpy as np
+import pytest
+from synthetic_face import PULSE_RGB, heartbeat
+
+from deepfake_detector.signals.extraction import bandpass, chrom, extract_pulses, pos
+from deepfake_detector.signals.features import beat_offsets, beat_times, measure
+
+FS = 30.0
+SKIN = np.array([170.0, 120.0, 95.0])
+T = np.arange(0, 20, 1 / FS)
+
+
+def skin_trace(pulse, t=T, amplitude=0.008, noise=0.02, light=0.0, seed=1):
+    """Mean skin colour over time: skin x light x absorption, plus residual sensor noise."""
+    rng = np.random.default_rng(seed)
+    colour = SKIN * (1 + light + 0 * t)[:, None] * (1 - amplitude * np.outer(pulse, PULSE_RGB))
+    return colour + rng.normal(0, noise, colour.shape)
+
+
+def beat(bpm=72, seed=0, delay=0.0, t=T):
+    return heartbeat(t, bpm, np.random.default_rng(seed), delay)
+
+
+def dominant_bpm(x, fs=FS):
+    freq = np.fft.rfftfreq(8192, 1 / fs)
+    power = np.abs(np.fft.rfft(x * np.hanning(len(x)), 8192)) ** 2
+    return 60 * freq[np.argmax(power)]
+
+
+@pytest.mark.parametrize("method", [pos, chrom])
+@pytest.mark.parametrize("bpm", [48, 72, 110, 165])
+def test_methods_recover_the_heart_rate(method, bpm):
+    wave = bandpass(method(skin_trace(beat(bpm)), FS), FS)
+    assert dominant_bpm(wave) == pytest.approx(bpm, abs=3)
+
+
+@pytest.mark.parametrize("method", [pos, chrom])
+def test_wave_rises_when_blood_volume_rises(method):
+    pulse = beat()
+    wave = bandpass(method(skin_trace(pulse), FS), FS)
+    assert np.corrcoef(wave, bandpass(pulse, FS))[0, 1] > 0.9
+
+
+@pytest.mark.parametrize("method", [pos, chrom])
+def test_lamp_flicker_is_rejected_where_plain_green_is_fooled(method):
+    flicker = 0.02 * np.sin(2 * np.pi * 1.9 * T)  # 114 BPM, and stronger than the pulse
+    colour = skin_trace(beat(66), light=flicker)
+    assert dominant_bpm(bandpass(-colour[:, 1], FS)) == pytest.approx(114, abs=3)
+    assert dominant_bpm(bandpass(method(colour, FS), FS)) == pytest.approx(66, abs=3)
+
+
+def test_bandpass_adds_no_delay_and_removes_out_of_band_energy():
+    inside = np.sin(2 * np.pi * 1.5 * T)
+    outside = 3 * np.sin(2 * np.pi * 0.15 * T) + 3 * np.sin(2 * np.pi * 9 * T)
+    middle = slice(90, -90)
+    filtered = bandpass(inside + outside, FS)
+    assert np.corrcoef(filtered[middle], inside[middle])[0, 1] > 0.99
+
+
+def test_uneven_webcam_timestamps_do_not_shift_the_heart_rate():
+    rng = np.random.default_rng(3)
+    times = np.cumsum(rng.choice([1 / 30, 1 / 30, 2 / 30], 500))  # a third of frames dropped
+    colour = np.stack([skin_trace(beat(80, t=times), times)] * 3, axis=1)
+    pulses = extract_pulses(times, colour)
+    assert measure(pulses, "pos").bpm == pytest.approx(80, abs=3)
+
+
+def test_a_long_gap_and_a_scene_cut_are_left_blank_and_the_rest_still_reads():
+    colour = np.stack([skin_trace(beat(), seed=s) for s in range(3)], axis=1)
+    colour[210:270] = np.nan  # face lost for two seconds
+    colour[420:] *= 1.4  # hard cut to a brighter shot
+    pulses = extract_pulses(T, colour)
+    wave = pulses.waves["pos"][0]
+    assert np.isnan(wave[215:265]).all()
+    assert np.isfinite(wave[30:200]).all()
+    assert np.nanmax(np.abs(wave)) < 6, "the cut must not leave a spike"
+    assert measure(pulses, "pos").bpm == pytest.approx(72, abs=4)
+
+
+def test_mains_flicker_is_not_mistaken_for_cuts():
+    """Lamps flicker at 100 or 120 Hz. Cameras see that as a fast ripple of several percent."""
+    ripple = 0.08 * np.sin(2 * np.pi * 10.02 * T)
+    colour = np.stack([skin_trace(beat(), seed=s, light=ripple) for s in range(3)], axis=1)
+    pulses = extract_pulses(T, colour)
+    assert np.isfinite(pulses.waves["pos"][:, 30:-30]).all()
+    assert measure(pulses, "pos").bpm == pytest.approx(72, abs=3)
+
+
+def test_a_pulse_made_by_flickering_light_is_told_from_a_heartbeat():
+    """Codecs keep brightness better than colour, so POS and CHROM can't fully cancel the light."""
+    flicker = np.sin(2 * np.pi * 1.5 * T)
+    # Each channel's swing as measured in an H.264 clip whose lamp varied by 1 %.
+    encoded = SKIN * (1 + np.outer(flicker, (0.0098, 0.0106, 0.0111)))
+    noise = np.random.default_rng(2).normal(0, 0.05, (3, len(T), 3))
+    lamp = extract_pulses(T, np.stack([encoded + n for n in noise], axis=1))
+    heart = extract_pulses(T, np.stack([skin_trace(beat(), seed=s) for s in range(3)], axis=1))
+    assert measure(lamp, "pos").coherence > 0.4, "it does look like a shared pulse"
+    assert lamp.light.min() > 6 > 2 > heart.light.max()
+
+
+def test_clear_rhythms_that_differ_do_not_count_as_one_strong_pulse():
+    colour = np.stack([skin_trace(beat(b, seed=b), seed=b) for b in (58, 79, 106)], axis=1)
+    result = measure(extract_pulses(T, colour), "pos")
+    assert result.region_snr.min() > 3 > result.snr
+
+
+def test_shared_pulse_reads_as_coherent_and_unrelated_noise_does_not():
+    shared = np.stack(
+        [skin_trace(beat(delay=d), seed=s) for s, d in enumerate((0, 0.012, 0.015))], 1
+    )
+    rng = np.random.default_rng(5)
+    unrelated = np.stack(
+        [skin_trace(bandpass(rng.normal(size=len(T)), FS) * 0.8, seed=s) for s in range(3)], 1
+    )
+    real, fake = (measure(extract_pulses(T, c), "pos") for c in (shared, unrelated))
+    assert real.coherence > 0.85 > 0.4 > fake.coherence
+    assert real.rate_spread < 4 < fake.rate_spread
+    assert real.beat_mismatch < 0.08 < fake.beat_mismatch
+    assert real.snr > 3 > 0 > fake.snr
+    assert real.entropy < fake.entropy
+
+
+def test_phase_lag_between_regions_is_measured_in_milliseconds():
+    delays = (0.0, 0.1, 0.0)
+    colour = np.stack([skin_trace(beat(delay=d), seed=s) for s, d in enumerate(delays)], axis=1)
+    result = measure(extract_pulses(T, colour), "pos")
+    assert result.lag_ms[0, 1] == pytest.approx(100, abs=15)
+    assert result.lag_ms[0, 2] == pytest.approx(0, abs=15)
+
+
+def test_beat_offsets_say_which_region_beats_later():
+    first = bandpass(beat(60), FS)
+    second = bandpass(beat(60, delay=0.1), FS)
+    offsets = beat_offsets(beat_times(first, FS, 60), beat_times(second, FS, 60))
+    assert len(offsets) > 15
+    assert np.median(offsets) == pytest.approx(0.1, abs=0.02)
+
+
+def test_a_region_that_is_never_visible_is_ignored():
+    colour = np.stack([skin_trace(beat(), seed=s) for s in range(3)], axis=1)
+    colour[:, 2] = np.nan
+    result = measure(extract_pulses(T, colour), "pos")
+    assert result.readable.tolist() == [True, True, False]
+    assert result.coherence > 0.8
+
+
+def test_nothing_readable_gives_no_measurement():
+    assert measure(extract_pulses(T, np.full((len(T), 3, 3), np.nan)), "pos") is None
+    blink_of_an_eye = skin_trace(beat())[:20, None].repeat(3, axis=1)
+    assert measure(extract_pulses(T[:20], blink_of_an_eye), "pos") is None
+
+
+def test_a_false_frame_rate_does_not_fill_the_memory():
+    """A client could claim a million frames a second and then a pause."""
+    times = np.append(np.arange(21) * 1e-6, 20.0)
+    assert extract_pulses(times, np.ones((22, 3, 3))).waves["pos"].shape == (3, 1201)
+
+
+def test_a_frozen_picture_has_nothing_to_read():
+    """Rounding noise must not pass as a pulse that every region happens to share."""
+    colour = np.tile(SKIN, (len(T), 3, 1))
+    assert measure(extract_pulses(T, colour), "pos") is None
+    assert measure(extract_pulses(T, colour), "chrom") is None
