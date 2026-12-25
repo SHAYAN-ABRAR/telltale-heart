@@ -166,7 +166,7 @@ function keyframes(f: Frames, areas: Uint16Array, jumps: Jump[]): Result {
   if (unknown && !findings.length)
     return {
       level: "skipped",
-      summary: `${plural(unknown, "key frame")} out of a rhythm of ${usual} frames, where the picture wasn't measured. A cut may explain that.`,
+      summary: `${plural(unknown, "key frame")} out of a rhythm of ${usual} frames, where the picture wasn’t measured. A cut may explain that.`,
     };
   return {
     level: worst(findings.map((e) => e.level)),
@@ -335,7 +335,7 @@ function repeats(f: Frames, areas: Uint16Array): Result {
 
   const moving = motion.map((m) => (m >= LIMITS.repeat ? 1 : 0));
   if (moving.reduce((a, b) => a + b) < LIMITS.repeatRun)
-    return { level: "skipped", summary: "The picture hardly moves, so a repeat can't be told from standing still." };
+    return { level: "skipped", summary: "The picture hardly moves, so a repeat can’t be told from standing still." };
   const close = (a: number, b: number) => distance(a, b, 2 * LIMITS.repeat);
   const covered = new Uint8Array(count);
   const findings: Finding[] = [];
@@ -365,6 +365,7 @@ function repeats(f: Frames, areas: Uint16Array): Result {
         detail: `The same pictures as in frames ${number(from)} to ${number(to)}. They differ by ${(sum / length).toFixed(2)} of 255 levels, while the scene itself changes by ${(moved / length).toFixed(2)} within a few frames.`,
         from: from + lag,
         to: to + lag,
+        twin: from,
       });
     }
   }
@@ -381,7 +382,7 @@ function frozen(f: Frames): Result {
   if (change.length <= NEAR) return { level: "skipped", summary: "Too few frames to compare." };
   const usual = median(change.subarray(1));
   if (usual < LIMITS.still)
-    return { level: "skipped", summary: "At least half of the frames hardly differ from the one before, so frozen ones don't stand out.", value: round(usual) };
+    return { level: "skipped", summary: "At least half of the frames hardly differ from the one before, so frozen ones don’t stand out.", value: round(usual) };
   const limit = Math.min(LIMITS.still, LIMITS.frozen * usual);
   const findings: Finding[] = [];
   for (let from = 2; from < change.length; from++) {

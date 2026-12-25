@@ -1,10 +1,10 @@
 # Video forensics dashboard
 
-Opens a video in your browser, looks at every single frame, and shows where the file or its picture was changed. It is part of [Telltale Heart](../README.md): if the Python service of the main project is running, the dashboard also checks faces for a pulse.
+Was this video edited? The dashboard opens it in your browser, looks at every single frame, and shows where the file or its picture was changed. It is part of [Telltale Heart](../README.md): if the Python service of the main project is running, the dashboard also checks faces for a pulse.
 
-![The dashboard with a video from which one second was removed. The viewer stands at frame 210 with the label "30 frames missing", the timeline has a gap there, and the panel on the right says "Anomalies found" for the file and "Likely a real person" for the face.](../docs/forensics.png)
+![The result of a video in which two seconds were covered with earlier footage. The player stands at frame 260 with a red frame and the label "60 frames shown before". On the timeline below, the copy is red and the place it was taken from is outlined. The panel on the right says "Signs of manipulation" and lists three findings, each with two frames as evidence.](../docs/forensics.png)
 
-*One second was taken out of this copy of a real recording. The timeline shows the gap, and a click on the finding leads to the exact frame. [Who is in the picture](../README.md#sources-and-licences).*
+*In this clip two seconds were covered with earlier footage. The timeline marks the copy in red and outlines the place it was taken from. A click on a finding leads to its exact frame. [Where the clip comes from](#examples).*
 
 Every number on the page is read or computed from the file you open. The same file gives the same numbers every time, and what can't be measured is shown as "not judged", never as passed.
 
@@ -19,7 +19,7 @@ npm run build
 npm start
 ```
 
-Then open http://localhost:3000 and drop in an MP4, MOV, WebM or MKV file. `npm install` warns about two ESLint plugins, which does no harm.
+Then open http://localhost:3000. Choose an MP4, MOV, WebM or MKV file, drop one anywhere on the page, or open one of the [examples](#examples). `npm install` warns about two ESLint plugins, which does no harm.
 
 The face check is optional. Start its service in a second terminal, in the main folder of the project:
 
@@ -30,6 +30,18 @@ uv run telltale-heart serve --no-browser
 The dashboard looks for it at `http://127.0.0.1:8000`. Set the environment variable `FORENSICS_API_URL` for `npm start` if it runs elsewhere.
 
 It was built and tested on Windows 11 with Node.js 26 and Chrome 158. Firefox, Safari, macOS and Linux are untested.
+
+## The pages
+
+![The list of videos. Each row has a picture, the name, the result of the file, ten small bars for the ten checks, the result of the face and the date. The three examples follow below.](../docs/forensics-videos.png)
+
+- **Videos** lists everything you have checked, newest first. The ten bars stand for the ten checks: the higher a bar, the more serious its result.
+- **A result** has the player, the timeline and four tabs: the verdict with its findings, the metadata, the values of every frame, and the hash. Its address contains the hash of the video, so you can bookmark it.
+- **Guide** explains the results, the checks and the keys.
+
+Results stay in your browser until you remove them, with a few small pictures from each video. The videos themselves aren't stored. After a reload a saved result still has every value, but choose the video again if you want to play it. Nobody can open your results from another browser, so send the report instead.
+
+One video is checked at a time. You can look at earlier results in the meantime.
 
 ## What happens to a file
 
@@ -99,6 +111,16 @@ The limits were set with these seven clips, so expect less on others. For false 
 - **Speed:** a file of 770 MB with 14,160 frames took 68 seconds on the test computer. You can already step through it after 3.
 - **Face check:** files up to 500 MB.
 
+## Examples
+
+| File | What was done to it | Original |
+|---|---|---|
+| `launch.mp4` | 4 seconds were taken out after second 5 | [Artemis II High Speed Launch Imagery](https://images.nasa.gov/details/KSC-20260401-MH-CSH01-0001-Artemis_III_Launch-M19183) |
+| `liftoff.mp4` | seconds 8 to 10 were covered with a copy of seconds 4 to 6 | [Orion Camera View of Artemis II Liftoff](https://images.nasa.gov/details/art002m1200912222_Liftoff_1) |
+| `hurricane.mp4` | nothing | [International Space Station Cameras Capture New Views of Hurricane Milton](https://images.nasa.gov/details/jsc2024m000173_International_Space_Station_Cameras_Capture_New_Views_Of_Hurricane_Milton_241008) |
+
+All three are short parts of footage by NASA, made smaller, encoded again and without sound. The edits were made for this project. NASA's footage [may be used freely](https://www.nasa.gov/nasa-brand-center/images-and-media/) if it is named as the source. It has nothing to do with this project and doesn't endorse it.
+
 ## Report
 
 **Export JSON** saves everything: hash, metadata, findings with frame, time and timecode, the limits used, and one column per measurement with a value for every frame. The field `schema` names the format. **Print report** makes a short version for paper or PDF.
@@ -134,9 +156,10 @@ By default only your own computer can open the dashboard. `npm start -- -H 0.0.0
 | Folder | Job |
 |---|---|
 | `workers/` | reads a file from start to end, one step after the other |
-| `lib/` | measurements per frame (`metrics.ts`), rules (`frame-checks.ts`, `file-checks.ts`), verdict, report, player |
+| `lib/` | measurements per frame (`metrics.ts`), rules (`frame-checks.ts`, `file-checks.ts`), verdict, report, player, and the stored results (`history.ts`) |
 | `services/` | the interface to the face check |
-| `components/`, `app/` | the page, and the route to the Python service in `app/api/face` |
+| `components/`, `app/` | the pages, and the route to the Python service in `app/api/face` |
+| `public/examples/` | the example videos and their pictures |
 
 ```
 npm test
@@ -145,4 +168,4 @@ npm run build
 npm run test:e2e
 ```
 
-`npm test` checks the measurements and rules on small computed films and takes five seconds. `npm run test:e2e` drives the built page in Chrome with real files in every format, which it first makes with FFmpeg. Every test frame carries its number in the picture, so the tests read from the screen which frame is really shown. It needs [uv](https://docs.astral.sh/uv/) and a `uv sync` in the main folder, and takes less than a minute, the first time a little longer.
+`npm test` checks the measurements and rules on small computed films and takes five seconds. `npm run test:e2e` drives the built page in Chrome with real files in every format, which it first makes with FFmpeg. Every test frame carries its number in the picture, so the tests read from the screen which frame is really shown. It needs [uv](https://docs.astral.sh/uv/) and a `uv sync` in the main folder, and takes about a minute, the first time a little longer.

@@ -60,7 +60,7 @@ export const CHECKS: { id: CheckId; title: string; about: string }[] = [
     id: "conversion",
     title: "Frame rate",
     about:
-      "Looks for copies at a fixed interval. They are left when a video gets a higher frame rate, which cameras don't do.",
+      "Looks for copies at a fixed interval. They are left when a video gets a higher frame rate, which cameras don’t do.",
   },
 ];
 

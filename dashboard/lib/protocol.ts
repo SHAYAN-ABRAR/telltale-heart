@@ -28,6 +28,14 @@ export interface AudioTrack {
   decodable: boolean;
 }
 
+/** A small copy of one frame. */
+export interface Picture {
+  /** Time of the frame in seconds, as stored in the file. */
+  time: number;
+  /** The picture itself, as a data URL. */
+  image: string;
+}
+
 /** The columns that are known from the packets alone. */
 export type FrameIndex = Pick<Frames, "count" | "time" | "duration" | "bytes" | "key">;
 
@@ -42,6 +50,8 @@ export type AuditMessage =
   | { type: "index"; index: FrameIndex; video: VideoTrack; audio: AudioTrack | null }
   | { type: "pixels"; from: number; columns: Record<PixelColumn, Float32Array> }
   | { type: "checks"; checks: Check[] }
+  /** Some for the filmstrip come while measuring, those of the findings after "done". */
+  | { type: "pictures"; pictures: Picture[] }
   /** Set when not every frame could be measured, with the reason. */
   | { type: "partial"; reason: string }
   | { type: "done" }

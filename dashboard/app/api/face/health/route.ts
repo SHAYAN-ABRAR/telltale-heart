@@ -15,6 +15,6 @@ export async function GET() {
     return Response.json({ connected: false, reason: "Something else answers at its address." });
   } catch (error) {
     const slow = error instanceof Error && error.name === "TimeoutError";
-    return Response.json({ connected: false, reason: slow ? "It doesn't answer." : "Nothing runs at its address." });
+    return Response.json({ connected: false, reason: slow ? "It doesn’t answer." : "Nothing runs at its address." });
   }
 }

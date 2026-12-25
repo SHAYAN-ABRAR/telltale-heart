@@ -1,5 +1,5 @@
-import { Workspace } from "@/components/workspace";
+import { Overview } from "@/components/overview";
 
 export default function Home() {
-  return <Workspace />;
+  return <Overview />;
 }

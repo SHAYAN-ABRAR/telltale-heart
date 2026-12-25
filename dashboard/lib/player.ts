@@ -64,7 +64,7 @@ export class FramePlayer {
   private readonly sounds = new Set<AudioBufferSourceNode>();
 
   constructor(
-    file: File,
+    file: Blob,
     private readonly index: FrameIndex,
     private readonly video: VideoTrack,
   ) {
@@ -87,7 +87,7 @@ export class FramePlayer {
 
   attach(canvas: HTMLCanvasElement | null) {
     this.canvas = canvas;
-    if (!canvas) return;
+    if (!canvas) return this.pause(); // someone looks at another page
     canvas.width = this.width;
     canvas.height = this.height;
     this.state = { ...this.state, shown: null };

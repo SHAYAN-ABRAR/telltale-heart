@@ -108,7 +108,7 @@ test("a repeated section is found, and where it comes from, even if it was made 
   const copy = scene.slice(20, 60).map((plane, i) => again(plane, i).map((value) => value + 6));
   const planes = [...scene.slice(0, 80), ...copy, ...scene.slice(80)];
   const [finding] = run("repeats", measure(planes)).findings;
-  expect(finding).toMatchObject({ level: "flag", title: "40 frames shown before", from: 80, to: 119 });
+  expect(finding).toMatchObject({ level: "flag", title: "40 frames shown before", from: 80, to: 119, twin: 20 });
   expect(finding.detail).toContain("frames 20 to 59");
 });
 

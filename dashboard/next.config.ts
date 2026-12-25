@@ -8,7 +8,7 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${developing}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self'",
+  "img-src 'self' data:",
   "worker-src 'self'",
   "connect-src 'self'",
   "object-src 'none'",
@@ -20,6 +20,7 @@ const contentSecurityPolicy = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  devIndicators: { position: "bottom-right" }, // the other corner holds the face check
   headers: async () => [
     {
       source: "/:path*",

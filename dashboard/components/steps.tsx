@@ -39,8 +39,9 @@ function describe(id: StepId, step: StepState, audit: Audit): string {
       return done ? plural(done, "frame") : "";
     case "pixels": {
       if (status === "done") return `${plural(done, "frame")} in ${duration(ms / 1000)}`;
-      if (!total || !rate) return "";
-      return `${count(done)} of ${count(total)}, ${duration((total - done) / rate)} left`;
+      if (!total || !done) return "";
+      // The first frames take longer, because the decoder starts with them.
+      return `${count(done)} of ${count(total)}${ms > 700 ? `, ${duration((total - done) / rate)} left` : ""}`;
     }
   }
 }
@@ -63,14 +64,17 @@ function describeFace(face: FaceState): [status: StepState["status"], text: stri
   }
 }
 
-/** Fills the main stage until there is a picture to show. */
+/** Fills the stage until there is a picture to show. */
 export function CurrentStep({ audit }: { audit: Audit }) {
   const id = STEP_IDS.findLast((candidate) => audit.steps[candidate].status !== "waiting") ?? "type";
   const step = audit.steps[id];
   return (
-    <section aria-label="Current step" className="flex flex-1 flex-col justify-end p-8 max-lg:min-h-[60dvh] sm:p-16">
-      <h2 className="text-3xl leading-tight font-medium tracking-tight">{DOING[id]}</h2>
-      <p className="figures mt-3 mb-4 min-h-6 text-base text-soft">{describe(id, step, audit)}</p>
+    <section
+      aria-label="Current step"
+      className="flex flex-1 flex-col justify-end rounded-xl border border-line bg-black p-8 max-lg:min-h-[60dvh] sm:p-12"
+    >
+      <h2 className="text-3xl leading-tight font-semibold tracking-tight">{DOING[id]}</h2>
+      <p className="figures mt-3 mb-4 min-h-6 text-sm leading-6 text-soft">{describe(id, step, audit)}</p>
       <Progress done={step.done} total={step.total} label={TITLES[id]} />
     </section>
   );
@@ -103,13 +107,13 @@ export function Steps({ audit }: { audit: Audit }) {
 function Row(props: { title: string; status: StepState["status"]; text: string; children?: React.ReactNode }) {
   const { title, status, text, children } = props;
   const icons = {
-    waiting: <Circle size={14} className="text-faint" aria-label="Waiting" />,
-    running: <LoaderCircle size={14} className="text-ink motion-safe:animate-spin" aria-label="Running" />,
-    done: <Check size={14} className="text-verified" aria-label="Done" />,
-    failed: <X size={14} className="text-faint" aria-label="Not available" />,
+    waiting: <Circle size={16} className="text-edge" aria-label="Waiting" />,
+    running: <LoaderCircle size={16} className="text-ink motion-safe:animate-spin" aria-label="Running" />,
+    done: <Check size={16} className="text-verified" aria-label="Done" />,
+    failed: <X size={16} className="text-faint" aria-label="Not available" />,
   };
   return (
-    <li className="grid grid-cols-[14px_88px_minmax(0,1fr)] items-center gap-x-3 gap-y-1.5" data-status={status}>
+    <li className="grid grid-cols-[16px_88px_minmax(0,1fr)] items-center gap-x-3 gap-y-2" data-status={status}>
       {icons[status]}
       <span className={status === "waiting" ? "text-faint" : ""}>{title}</span>
       <span className="figures text-right text-xs text-soft">{text}</span>

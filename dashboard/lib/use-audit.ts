@@ -4,7 +4,7 @@ import { useCallback, useEffect, useReducer, useRef } from "react";
 import { analyseFace, checkService, MAX_MEGABYTES, type FaceState } from "@/services/forensicsApi";
 import type { Container } from "./container";
 import { FramePlayer } from "./player";
-import type { AuditMessage, AudioTrack, ErrorCode, StepId, VideoTrack } from "./protocol";
+import type { AuditMessage, AudioTrack, ErrorCode, Picture, StepId, VideoTrack } from "./protocol";
 import type { MediaTrack } from "./signatures";
 import { PIXEL_COLUMNS, type Check, type Frames } from "./types";
 
@@ -16,7 +16,9 @@ export interface StepState {
 }
 
 export interface Audit {
-  file: File;
+  file: Pick<File, "name" | "size" | "lastModified">;
+  /** The video itself, or null if this is a saved result, which doesn't hold it. */
+  source: File | null;
   startedAt: Date;
   status: "running" | "done" | "failed";
   steps: Record<StepId, StepState>;
@@ -28,6 +30,8 @@ export interface Audit {
   /** The columns grow in place; every batch hands out a new object around them. */
   frames: Frames | null;
   player: FramePlayer | null;
+  /** Small copies of some frames, in no particular order. */
+  pictures: Picture[];
   checks: Check[];
   /** Why not every frame was measured, if so. */
   partial: string | null;
@@ -35,22 +39,44 @@ export interface Audit {
   face: FaceState;
 }
 
+/** Everything about an audit that can be stored. */
+export type SavedAudit = Omit<Audit, "source" | "player">;
+
+/**
+ * Turns a saved result into an open video again. Without the video itself there is nothing to decode,
+ * but every frame can still be looked up.
+ */
+export function reopen(saved: SavedAudit, source: File | null): Audit {
+  const { frames, video } = saved;
+  const player =
+    frames && video ? new FramePlayer(source ?? new Blob(), frames, source ? video : { ...video, decoder: null }) : null;
+  return { ...saved, source, player };
+}
+
+/** Whether something would be lost if it ended now. */
+export const isBusy = ({ status, face }: Audit) => status === "running" || face.status === "sending" || face.status === "running";
+
 const WAITING: StepState = { status: "waiting", done: 0, total: null, ms: 0 };
 export const STEP_IDS: StepId[] = ["type", "hash", "container", "index", "pixels"];
 
 type Action =
   | { type: "start"; file: File; at: Date }
+  | { type: "restore"; audit: Audit }
   | { type: "reset" }
   | { type: "step"; id: StepId; state: Partial<StepState> }
   | { type: "face"; face: FaceState }
   | { type: "change"; change: Partial<Audit> }
   | { type: "fail"; error: NonNullable<Audit["error"]> }
-  | { type: "checks"; checks: Check[] };
+  | { type: "checks"; checks: Check[] }
+  | { type: "pictures"; pictures: Picture[] };
 
 function reduce(audit: Audit | null, action: Action): Audit | null {
-  if (action.type === "start")
+  if (action.type === "restore") return action.audit;
+  if (action.type === "start") {
+    const { name, size, lastModified } = action.file;
     return {
-      file: action.file,
+      file: { name, size, lastModified },
+      source: action.file,
       startedAt: action.at,
       status: "running",
       steps: Object.fromEntries(STEP_IDS.map((id) => [id, WAITING])) as Record<StepId, StepState>,
@@ -61,11 +87,13 @@ function reduce(audit: Audit | null, action: Action): Audit | null {
       audio: null,
       frames: null,
       player: null,
+      pictures: [],
       checks: [],
       partial: null,
       error: null,
       face: { status: "checking" },
     };
+  }
   if (action.type === "reset" || !audit) return null;
   switch (action.type) {
     case "step":
@@ -84,6 +112,8 @@ function reduce(audit: Audit | null, action: Action): Audit | null {
         face: { status: "skipped", reason: "The audit stopped before this check had a result." },
       };
     }
+    case "pictures":
+      return { ...audit, pictures: [...audit.pictures, ...action.pictures] };
     case "checks": {
       const newer = new Set(action.checks.map((check) => check.id));
       return { ...audit, checks: [...audit.checks.filter((check) => !newer.has(check.id)), ...action.checks] };
@@ -169,10 +199,11 @@ export function useAudit() {
           }
           case "checks":
             return dispatch({ type: "checks", checks: data.checks });
+          case "pictures":
+            return dispatch({ type: "pictures", pictures: data.pictures });
           case "partial":
             return dispatch({ type: "change", change: { partial: data.reason } });
-          case "done":
-            worker.terminate();
+          case "done": // the worker still takes pictures of the findings, and then ends itself
             return dispatch({ type: "change", change: { status: "done" } });
           case "failed":
             return fail(data.code, data.detail);
@@ -183,6 +214,16 @@ export function useAudit() {
     [runFace],
   );
 
+  const restore = useCallback((audit: Audit) => {
+    stop.current();
+    stop.current = () => {
+      stop.current = () => {};
+      face.current?.abort();
+      audit.player?.dispose();
+    };
+    dispatch({ type: "restore", audit });
+  }, []);
+
   const reset = useCallback(() => {
     stop.current();
     dispatch({ type: "reset" });
@@ -190,5 +231,5 @@ export function useAudit() {
 
   useEffect(() => () => stop.current(), []);
 
-  return { audit, start, reset, runFace };
+  return { audit, start, restore, reset, runFace };
 }

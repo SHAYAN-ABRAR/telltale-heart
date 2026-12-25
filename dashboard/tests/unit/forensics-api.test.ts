@@ -55,7 +55,7 @@ test("passes on what went wrong instead of a result", async () => {
 test("refuses a report it doesn't know", async () => {
   for (const change of [{ verdict: "fake" }, { score: "86" }, { evidence: [{ title: 1 }] }, { issues: null }, { seconds: undefined }]) {
     answer([JSON.stringify({ type: "report", ...report, ...change })]);
-    await expect(analyse()).rejects.toThrow("format this page doesn't know");
+    await expect(analyse()).rejects.toThrow("format this page doesn’t know");
   }
 });
 
@@ -83,4 +83,10 @@ test("the worst check decides about the file, and an unfinished audit never pass
   expect(integrity(checks("verified", "anomaly"), null).headline).toBe("Anomalies found");
   expect(integrity(checks("flag", "anomaly"), "Stopped.").headline).toBe("Signs of manipulation");
   expect(integrity(checks("verified"), "Stopped.")).toMatchObject({ level: "skipped", headline: "Not fully checked" });
+});
+
+test("never claims more usable face than there is video", async () => {
+  // The service counts whole frames for the one, and up to the time of the last frame for the other.
+  answer([JSON.stringify({ type: "report", ...report, seconds: 7.97, readable_seconds: 8 })]);
+  expect((await analyse()).report).toMatchObject({ seconds: 7.97, readable_seconds: 7.97 });
 });

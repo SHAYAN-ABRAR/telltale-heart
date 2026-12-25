@@ -8,12 +8,18 @@ import { MetadataTab } from "./metadata-tab";
 import { TelemetryTab } from "./telemetry-tab";
 import { VerdictTab } from "./verdict-tab";
 
-const TABS = ["Verdict & Signals", "Container Metadata", "Frame Telemetry", "Cryptographic Hash"] as const;
+/** The short names stand in where the full ones don't fit. */
+const TABS = [
+  { title: "Verdict & Signals", short: "Verdict" },
+  { title: "Container Metadata", short: "Metadata" },
+  { title: "Frame Telemetry", short: "Telemetry" },
+  { title: "Cryptographic Hash", short: "Hash" },
+];
 
 interface Props {
   audit: Audit;
   findings: Finding[];
-  onRetryFace: () => void;
+  onRetryFace?: () => void;
 }
 
 export function Inspector({ audit, findings, onRetryFace }: Props) {
@@ -29,15 +35,16 @@ export function Inspector({ audit, findings, onRetryFace }: Props) {
   );
 
   return (
-    <div className="flex h-full flex-col">
-      <div role="tablist" aria-label="Inspector" className="grid shrink-0 grid-cols-4 border-b border-line">
-        {TABS.map((title, i) => (
+    <div className="@container flex h-full flex-col">
+      <div role="tablist" aria-label="Inspector" className="grid shrink-0 grid-cols-4 gap-1 border-b border-line p-1.5">
+        {TABS.map(({ title, short }, i) => (
           <button
             key={title}
             ref={(element) => void (tabs.current[i] = element)}
             type="button"
             role="tab"
             id={`tab-${i}`}
+            aria-label={title}
             aria-selected={i === selected}
             aria-controls="tab-panel"
             tabIndex={i === selected ? 0 : -1}
@@ -50,9 +57,10 @@ export function Inspector({ audit, findings, onRetryFace }: Props) {
               setSelected(next);
               tabs.current[next]?.focus();
             }}
-            className={`-mb-px border-b-2 px-1.5 py-2 text-xs leading-4 text-balance ${i === selected ? "border-ink text-ink" : "border-transparent text-soft hover:text-ink"}`}
+            className={`h-8 rounded-lg px-1 whitespace-nowrap ${i === selected ? "bg-raised font-medium text-ink" : "text-soft hover:text-ink"}`}
           >
-            {title}
+            <span className="@min-[540px]:hidden">{short}</span>
+            <span className="hidden @min-[540px]:inline">{title}</span>
           </button>
         ))}
       </div>

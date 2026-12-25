@@ -1,7 +1,8 @@
 import { RotateCw, Upload } from "lucide-react";
 import type { ErrorCode } from "@/lib/protocol";
-import { FileButton, PRIMARY } from "./drop-zone";
-import { Button } from "./ui";
+import type { Audit } from "@/lib/use-audit";
+import { useApp } from "./app-provider";
+import { Button, LevelIcon } from "./ui";
 
 const MESSAGES: Record<ErrorCode, { title: string; help: string }> = {
   empty: {
@@ -10,7 +11,7 @@ const MESSAGES: Record<ErrorCode, { title: string; help: string }> = {
   },
   unreadable: {
     title: "The file can’t be read",
-    help: "It was probably moved, changed or locked while the audit was running. Choose it again.",
+    help: "It was probably moved, changed or locked while it was being checked. Choose it again.",
   },
   type: {
     title: "This isn’t an MP4, MOV, WebM or MKV file",
@@ -26,26 +27,26 @@ const MESSAGES: Record<ErrorCode, { title: string; help: string }> = {
   },
 };
 
-interface Props {
-  error: { code: ErrorCode; detail: string };
-  file: File;
-  onFile: (file: File) => void;
-}
-
-export function ErrorView({ error, file, onFile }: Props) {
+export function ErrorView({ error, source }: { error: NonNullable<Audit["error"]>; source: File | null }) {
+  const { choose, open } = useApp();
   const { title, help } = MESSAGES[error.code];
   return (
-    <section role="alert" className="flex flex-1 flex-col justify-end p-8 max-lg:min-h-[60dvh] sm:p-16">
-      <h2 className="text-3xl leading-tight font-medium tracking-tight">{title}</h2>
-      <p className="mt-3 max-w-[56ch] text-base leading-6 text-soft">{help}</p>
-      <p className="figures mt-4 max-w-[80ch] border-l-2 border-flag pl-3 text-xs break-words text-soft">{error.detail}</p>
-      <div className="mt-6 flex gap-2">
-        <FileButton onFile={onFile} className={PRIMARY}>
-          <Upload size={16} /> Choose another file
-        </FileButton>
-        <Button className="h-9" onClick={() => onFile(file)}>
-          <RotateCw size={14} /> Try again
-        </Button>
+    <section role="alert" className="grid flex-1 place-items-center rounded-xl border border-line bg-black p-8 max-lg:min-h-[60dvh]">
+      <div className="max-w-xl">
+        <LevelIcon level="flag" size={28} />
+        <h2 className="mt-4 text-3xl leading-tight font-semibold tracking-tight">{title}</h2>
+        <p className="mt-3 text-[15px] leading-6 text-soft">{help}</p>
+        <p className="figures mt-5 rounded-lg bg-panel px-4 py-3 text-xs break-words text-soft">{error.detail}</p>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button kind="primary" onClick={choose}>
+            <Upload size={14} /> Choose another file
+          </Button>
+          {source && (
+            <Button onClick={() => open(source)}>
+              <RotateCw size={14} /> Try again
+            </Button>
+          )}
+        </div>
       </div>
     </section>
   );

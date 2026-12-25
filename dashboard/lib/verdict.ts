@@ -1,6 +1,6 @@
 /** Turns the results of all checks into one sentence. It adds no judgement of its own. */
 
-import { FACE_LIMITS, type FaceState } from "@/services/forensicsApi";
+import type { FaceState } from "@/services/forensicsApi";
 import { plural } from "./format";
 import type { Check, Level } from "./types";
 
@@ -24,7 +24,7 @@ export function integrity(checks: Check[], partial: string | null): Verdict {
     return {
       level: "anomaly",
       headline: "Anomalies found",
-      detail: `${plural(anomalies, "check")} found something that cameras don't usually leave. None found an edit in the picture itself.${rest}`,
+      detail: `${plural(anomalies, "check")} found something that cameras don’t usually leave. None found an edit in the picture itself.${rest}`,
     };
   if (partial) return { level: "skipped", headline: "Not fully checked", detail: `${partial}${rest}` };
   return {
@@ -42,7 +42,7 @@ export function faceVerdict(face: FaceState): Verdict {
       return {
         level: "skipped",
         headline: "Not assessed",
-        detail: `This check needs the face-pulse service, which isn't connected. ${face.reason}`.trim(),
+        detail: `This check needs the face-pulse service, which isn’t connected. ${face.reason}`.trim(),
       };
     case "sending":
       return { level: "skipped", headline: "Not assessed yet", detail: "Sending the video to the face-pulse service." };
@@ -55,9 +55,7 @@ export function faceVerdict(face: FaceState): Verdict {
       const { verdict, summary } = face.report;
       if (verdict === "deepfake") return { level: "flag", headline: "Likely a deepfake", detail: summary };
       if (verdict === "real") return { level: "verified", headline: "Likely a real person", detail: summary };
-      return { level: "skipped", headline: "Can't tell", detail: summary };
+      return { level: "skipped", headline: "Can’t tell", detail: summary };
     }
   }
 }
-
-export const faceScale = `Real from ${FACE_LIMITS.real}, deepfake up to ${FACE_LIMITS.deepfake}. The score is not a probability.`;

@@ -17,6 +17,15 @@ export const usePlayerState = (player: FramePlayer | null): PlayerState =>
 export const neighbour = (findings: Finding[], frame: number, direction: 1 | -1): Finding | undefined =>
   direction === 1 ? findings.find((e) => e.from > frame) : findings.findLast((e) => e.from < frame);
 
+/** What `useShortcuts` listens for. */
+export const SHORTCUTS: [keys: string[], meaning: string][] = [
+  [["Space"], "Play or pause"],
+  [["←", "→"], "One frame back or forward"],
+  [["Shift", "←", "→"], "Ten frames back or forward"],
+  [["↑", "↓"], "Previous or next finding"],
+  [["Home", "End"], "First or last frame"],
+];
+
 export function useShortcuts(player: FramePlayer | null, findings: Finding[]) {
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (!player || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;

@@ -12,14 +12,22 @@
   --color-white: #fff;
   --color-canvas: #0a0a0b;
   --color-panel: #121214;
-  --color-line: #18181b;
-  --color-edge: #2c2c31;
+  --color-raised: #18181b;
+  --color-line: #232327;
+  --color-edge: #3a3a41;
   --color-ink: #ededef;
   --color-soft: #a1a1aa;
   --color-faint: #82828c;
   --color-verified: #10b981;
   --color-anomaly: #f59e0b;
   --color-flag: #ef4444;
+
+  --animate-rise: rise 500ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  @keyframes rise {
+    from {
+      transform: scaleY(0);
+    }
+  }
 }
 
 @layer base {

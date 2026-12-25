@@ -17,12 +17,13 @@ import {
 import { mediaInfoFactory } from "mediainfo.js";
 import { HEAD_BYTES, sniff } from "@/lib/container";
 import { checkDates, checkSignature, checkSoftware } from "@/lib/file-checks";
+import { stripTimes } from "@/lib/filmstrip";
 import { plural } from "@/lib/format";
 import { checkFrames, checkPixels } from "@/lib/frame-checks";
 import { AREAS, AREA_SCALE, FrameMeter } from "@/lib/metrics";
-import type { AuditMessage, AudioTrack, ErrorCode, FrameIndex, StepId } from "@/lib/protocol";
+import type { AuditMessage, AudioTrack, ErrorCode, FrameIndex, Picture, StepId } from "@/lib/protocol";
 import type { MediaTrack } from "@/lib/signatures";
-import { PIXEL_COLUMNS, type Frames, type PixelColumn } from "@/lib/types";
+import { evidence, PIXEL_COLUMNS, type Check, type Frames, type PixelColumn } from "@/lib/types";
 
 const HASH_CHUNK = 8 * 1024 * 1024;
 const BATCH_MS = 120;
@@ -32,6 +33,11 @@ const BATCH_MS = 120;
  * area averages alone; measure in sections if longer videos matter.
  */
 const MOST_FRAMES = 200_000;
+
+/** Height of the small pictures, which are shown at half of it on sharp screens. */
+const PICTURE_HEIGHT = 180;
+/** Findings that get pictures. Each one may need a few hundred frames decoded again. */
+const MOST_PICTURED = 12;
 
 const send = (message: AuditMessage, transfer: Transferable[] = []) => self.postMessage(message, { transfer });
 
@@ -173,6 +179,38 @@ class LumaReader {
   }
 }
 
+const openSink = (track: InputVideoTrack, decoder: "software" | "hardware") =>
+  new VideoSampleSink(track, { hardwareAcceleration: decoder === "software" ? "prefer-software" : "no-preference" });
+
+async function shrink(sample: VideoSample): Promise<Picture> {
+  const scale = Math.min(1, PICTURE_HEIGHT / sample.displayHeight);
+  const size = [sample.displayWidth, sample.displayHeight].map((side) => Math.max(1, Math.round(side * scale)));
+  const canvas = new OffscreenCanvas(size[0], size[1]);
+  const context = canvas.getContext("2d")!;
+  context.imageSmoothingQuality = "high";
+  sample.draw(context, 0, 0, canvas.width, canvas.height);
+  const file = await canvas.convertToBlob({ type: "image/webp", quality: 0.8 });
+  const reader = new FileReader();
+  reader.readAsDataURL(file);
+  await new Promise((resolve) => (reader.onloadend = resolve));
+  return { time: sample.timestamp, image: String(reader.result) };
+}
+
+/** Takes the pictures of the findings. The result is complete without them, so nothing waits for them. */
+async function picture(track: InputVideoTrack, decoder: "software" | "hardware", frames: Frames, checks: Check[]) {
+  const findings = checks.flatMap((check) => check.findings).filter(({ level }) => level !== "notice");
+  const wanted = new Set(findings.slice(0, MOST_PICTURED).flatMap(evidence).filter((frame) => frame < frames.measured));
+  const times = [...wanted].sort((a, b) => a - b).map((frame) => frames.time[frame]);
+  const pictures: Picture[] = [];
+  try {
+    for await (const sample of openSink(track, decoder).samplesAtTimestamps(times)) {
+      if (sample) pictures.push(await shrink(sample));
+      sample?.close();
+    }
+  } catch {} // a damaged place costs only the pictures behind it
+  send({ type: "pictures", pictures });
+}
+
 /**
  * All pictures in the order they are shown. The decoder works ahead, so a damaged frame also costs
  * intact ones before it: more on some machines, fewer on others. Decoded alone, none of them is lost.
@@ -193,10 +231,8 @@ async function* pictures(sink: VideoSampleSink, time: Float64Array) {
 }
 
 /** Measures every frame. Returns the frames that hold no picture and why it stopped early, if so. */
-async function measure(track: InputVideoTrack, decoder: "software" | "hardware", frames: Frames, areas: Uint16Array) {
-  const sink = new VideoSampleSink(track, {
-    hardwareAcceleration: decoder === "software" ? "prefer-software" : "no-preference",
-  });
+async function measure(track: InputVideoTrack, decoder: "software" | "hardware", frames: Frames, areas: Uint16Array, strip: number[]) {
+  const sink = openSink(track, decoder);
   const last = Math.min(frames.count, MOST_FRAMES);
   const reader = new LumaReader();
   const empty: number[] = [];
@@ -229,6 +265,9 @@ async function measure(track: InputVideoTrack, decoder: "software" | "hardware",
         const at = frames.measured++;
         for (const column of PIXEL_COLUMNS) frames[column][at] = values[column];
         for (let i = 0; i < AREAS; i++) areas[at * AREAS + i] = meter.areas[i] * AREA_SCALE;
+        const shown = strip.length;
+        while (strip.length && strip[0] < frames.time[at] + Math.max(frames.duration[at], 1e-6)) strip.shift();
+        if (strip.length < shown) send({ type: "pictures", pictures: [await shrink(sample)] });
         if (performance.now() - sentAt > BATCH_MS) flush();
       } finally {
         sample.close();
@@ -311,7 +350,7 @@ async function audit(file: File): Promise<void> {
     const areas = new Uint16Array(decoder ? AREAS * Math.min(index.count, MOST_FRAMES) : 0);
     if (decoder) {
       const { empty, reason } = await step("pixels", async () => {
-        const result = await measure(track, decoder, frames, areas);
+        const result = await measure(track, decoder, frames, areas, stripTimes(index, width / height));
         return { result, done: frames.measured };
       });
       if (empty.length) {
@@ -322,21 +361,25 @@ async function audit(file: File): Promise<void> {
       }
       if (reason) send({ type: "partial", reason });
     } else {
-      send({ type: "partial", reason: `This browser can't decode ${video.codecName}, so the pixels were not measured.` });
+      send({ type: "partial", reason: `This browser can’t decode ${video.codecName}, so the pixels were not measured.` });
     }
-    send({ type: "checks", checks: checkPixels(frames, areas) });
+    const checks = checkPixels(frames, areas);
+    send({ type: "checks", checks });
     send({ type: "done" });
+    if (decoder) await picture(track, decoder, frames, [...checkFrames(frames), ...checks]);
   } finally {
     input.dispose();
   }
 }
 
 self.onmessage = ({ data }: MessageEvent<File>) => {
-  audit(data).catch((error: unknown) =>
-    send({
-      type: "failed",
-      code: error instanceof AuditError ? error.code : "broken",
-      detail: error instanceof Error ? error.message : String(error),
-    }),
-  );
+  audit(data)
+    .catch((error: unknown) =>
+      send({
+        type: "failed",
+        code: error instanceof AuditError ? error.code : "broken",
+        detail: error instanceof Error ? error.message : String(error),
+      }),
+    )
+    .finally(() => self.close());
 };

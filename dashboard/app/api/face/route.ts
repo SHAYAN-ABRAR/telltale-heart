@@ -22,6 +22,6 @@ export async function POST(request: Request) {
       },
     });
   } catch {
-    return Response.json({ detail: "The face-pulse service can't be reached." }, { status: 502 });
+    return Response.json({ detail: "The face-pulse service can’t be reached." }, { status: 502 });
   }
 }

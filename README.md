@@ -13,7 +13,7 @@ With every heartbeat your skin changes colour by about a tenth of a percent. You
 - **Gives a verdict with its reasons.** Real, deepfake or inconclusive, from six measurements you can check one by one.
 - **Shows where a face is fake.** A lip-sync fake repaints the mouth and leaves the rest alone, so the forehead and cheeks still share a real pulse. The pulse map covers the whole face and goes dark around the mouth.
 - **Works on video files and live on your webcam.**
-- **Checks the file as well.** The separate [forensics dashboard](dashboard/README.md) looks at every frame for cuts, loops and foreign frames, reads the metadata and writes a report.
+- **Checks the file as well.** The separate [forensics dashboard](dashboard/README.md) looks at every frame for cuts, loops and foreign frames, reads the metadata, keeps a list of your results and writes reports.
 - **Says when it can't know.** Video compression erases the pulse. The app notices and answers "inconclusive" instead of guessing.
 - **Runs on your computer.** Your video never leaves it ([privacy](#privacy)). No training data is needed, but you can [train a model](docs/training.md) on your own videos.
 
@@ -177,4 +177,5 @@ The tests render a 3D head whose skin pulses as weakly as real skin, encode it a
 - Method: [Wang et al. 2017](https://doi.org/10.1109/TBME.2016.2609282) (POS), [de Haan and Jeanne 2013](https://doi.org/10.1109/TBME.2013.2266196) (CHROM), [Ciftci et al. 2020](https://doi.org/10.1109/TPAMI.2020.3009287) (FakeCatcher).
 - Included files that keep their own licences: MediaPipe's face model and canonical head ([Apache 2.0](src/telltale_heart/vision/face_landmarker.LICENSE.txt)), Atkinson Hyperlegible Next ([SIL Open Font Licence](src/telltale_heart/web/fonts/LICENSE.txt)).
 - Person in the pictures: from the public sample of Vital Videos ([Toye 2023](https://arxiv.org/abs/2306.11891)), whose author allows pictures of this participant to be published. The MIT licence doesn't cover these pictures.
+- Example videos of the forensics dashboard: NASA ([sources](dashboard/README.md#examples)).
 - Test recordings, not included: UBFC-rPPG (Bobbia et al. 2019, for research), [MCD-rPPG](https://huggingface.co/datasets/kyegorov/mcd_rppg) (Egorov et al. 2025, CC BY 4.0), [rtfs-10k](https://huggingface.co/datasets/key0303/rtfs-10k) (CC BY-SA 4.0), [MIT's video magnification clips](https://people.csail.mit.edu/mrub/evm/) (Wu et al. 2012), a [VitalLens sample](https://github.com/Rouast-Labs/vitallens-python/tree/main/examples) (Rouast Labs, MIT licence), [xiph.org test media](https://media.xiph.org/video/derf/).

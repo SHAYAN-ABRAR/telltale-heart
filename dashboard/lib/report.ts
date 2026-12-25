@@ -44,7 +44,8 @@ export function buildReport(audit: Audit, created = new Date()) {
 
 function place(finding: Finding, frames: Frames) {
   const at = (frame: number) => ({ frame, seconds: frames.time[frame], timecode: timecode(frames.time, frame) });
-  return { ...finding, from: at(finding.from), to: at(finding.to) };
+  const { from, to, twin } = finding;
+  return { ...finding, from: at(from), to: at(to), twin: twin === undefined ? undefined : at(twin) };
 }
 
 /** One array per measurement. A frame without a value gets null, not 0. */

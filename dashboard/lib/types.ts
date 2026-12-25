@@ -26,7 +26,12 @@ export interface Finding {
   detail: string;
   from: number;
   to: number;
+  /** First frame of the earlier footage, if this is a repeat of it. */
+  twin?: number;
 }
+
+/** The frames that show a finding best: the one before it, or the one it repeats, and its own first one. */
+export const evidence = ({ from, twin = from - 1 }: Pick<Finding, "from" | "twin">): number[] => [twin, from].filter((frame) => frame >= 0);
 
 export interface Check {
   id: CheckId;

@@ -1,60 +1,7 @@
-import { createHash } from "node:crypto";
 import { readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { CONNECTED } from "../../playwright.config";
-import { CLIPS } from "./setup";
-
-/** Every test also fails if the page leaves an error unhandled. */
-const test = base.extend({
-  page: async ({ page }, run) => {
-    const errors: Error[] = [];
-    page.on("pageerror", (error) => errors.push(error));
-    await run(page);
-    expect(errors).toEqual([]);
-  },
-});
-
-const path = (name: string) => join(CLIPS, name);
-const sha256 = (name: string) => createHash("sha256").update(readFileSync(path(name))).digest("hex");
-const tab = (page: Page, name: string) => page.getByRole("tab", { name }).click();
-const button = (page: Page, name: string | RegExp) => page.getByRole("button", { name });
-/** Text in the app itself. The sheet for the printer repeats much of it, out of sight. */
-const text = (page: Page, content: string | RegExp, exact = false) => page.getByRole("main").getByText(content, { exact });
-
-async function open(page: Page, name: string, finished = true) {
-  if (page.url() === "about:blank") await page.goto("/");
-  const dialog = page.waitForEvent("filechooser");
-  await button(page, /^Choose /).click();
-  await (await dialog).setFiles(path(name));
-  if (finished) await expect(page.getByRole("status").first()).toContainText("Audit finished", { timeout: 20_000 });
-}
-
-/** Reads the frame number out of the picture itself. */
-const inPicture = (page: Page) =>
-  page.locator("#viewer canvas").evaluate((canvas: HTMLCanvasElement) => {
-    const { data } = canvas.getContext("2d")!.getImageData(0, 12, 240, 1);
-    let code = 0;
-    for (let bit = 0; bit < 10; bit++) if (data[4 * (24 * bit + 12)] > 128) code |= 1 << bit;
-    let frame = 0;
-    for (; code; code >>= 1) frame ^= code;
-    return frame;
-  });
-
-/** Without a picture of its own, a frame must not show that of another one. */
-async function expectNoPicture(page: Page, frame: number) {
-  await expect(text(page, new RegExp(`^Frame ${frame} could not be decoded\\.`))).toBeVisible();
-  const empty = (canvas: HTMLCanvasElement) =>
-    canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data.every((value) => value === 0);
-  expect(await page.locator("#viewer canvas").evaluate(empty)).toBe(true);
-}
-
-async function expectFrame(page: Page, frame: number, picture = frame) {
-  await expect(page.locator("#viewer canvas")).toHaveAttribute("data-shown", String(frame));
-  expect(await inPicture(page)).toBe(picture);
-  const seconds = String(Math.floor(frame / 30)).padStart(2, "0");
-  await expect(page.getByTestId("timecode")).toHaveText(`00:00:${seconds}:${String(frame % 30).padStart(2, "0")}`);
-}
+import { button, expectFrame, expectNoPicture, finished, headline, inPicture, open, overview, path, rows, sha256, tab, test, text } from "./app";
 
 test.describe("reads real files", () => {
   const formats = [
@@ -195,11 +142,20 @@ test.describe("steps through exact frames", () => {
   });
 });
 
-test("a file can be closed while it plays", async ({ page }) => {
+test("a video that plays can be left, found again and replaced", async ({ page }) => {
   await open(page, "clean.mp4");
   await page.keyboard.press("Space");
   await expect(page.getByTestId("timecode")).not.toHaveText(/00:00:0\d$/);
-  await button(page, "New file").click();
+  await overview(page);
+  await page.keyboard.press("End"); // belongs to the other page
+  await page.getByRole("link", { name: "Open video: clean.mp4" }).click();
+  await expect(button(page, "Play")).toBeVisible();
+  const frame = Number(await page.locator("#viewer canvas").getAttribute("data-shown"));
+  expect(frame).toBeLessThan(119);
+  await expectFrame(page, frame);
+  await page.keyboard.press("ArrowRight");
+  await expectFrame(page, frame + 1);
+  await page.keyboard.press("Space");
   await open(page, "cut.mp4");
   await expectFrame(page, 0);
 });
@@ -208,7 +164,7 @@ test.describe("findings and metadata events lead to their frame", () => {
   test.beforeEach(async ({ page }) => open(page, "cut.mp4"));
 
   test("from the list, the arrows and the keys", async ({ page }) => {
-    await expect(text(page, "Signs of manipulation")).toBeVisible();
+    await expect(headline(page)).toHaveText("Signs of manipulation");
     // Frame 50 of this file is frame 62 of the film: 12 frames were taken out.
     await button(page, /^Manipulation Jump inside a scene 00:00:01:20/).click();
     await expectFrame(page, 50, 62);
@@ -229,7 +185,6 @@ test.describe("findings and metadata events lead to their frame", () => {
   });
 
   test("in a trimmed file, also to frames that players hide", async ({ page }) => {
-    await button(page, "New file").click();
     await open(page, "trimmed.mp4"); // holds the film from frame 30 on and starts at 40
     await button(page, /^Anomaly 10 hidden frames 00:00:00:00 – 00:00:00:09/).click();
     await expectFrame(page, 0, 30);
@@ -285,7 +240,6 @@ test("inside the inspector the other keys scroll, as they do without a finding t
   await expectFrame(page, 1);
 
   await page.setViewportSize({ width: 390, height: 700 });
-  await button(page, "New file").click();
   await open(page, "clean.mp4");
   await page.keyboard.press("ArrowDown");
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
@@ -333,7 +287,6 @@ test("the export holds every value, and two runs give the same ones", async ({ p
   expect(jump.from.seconds).toBeCloseTo(50 / 30, 6);
   expect(first.metadata[0]["@type"]).toBe("General");
 
-  await button(page, "New file").click();
   await open(page, "cut.mp4");
   const second = await save();
   expect({ ...second, created: "" }).toEqual({ ...first, created: "" });
@@ -353,14 +306,16 @@ test("the printed page is the report, without the app around it", async ({ page 
   await expect(report).toContainText("00:00:01:20");
 });
 
-test("shows real progress, and cancelling leads back to an empty page", async ({ page }) => {
+test("shows real progress, and cancelling leads back to the start", async ({ page }) => {
   await open(page, "large.mp4", false);
   const steps = page.getByRole("list", { name: "Progress" });
   await expect(steps).toContainText(/\d+ of 600, [\d.]+ s left/);
   await expect(steps.locator("li", { hasText: "SHA-256" })).toHaveAttribute("data-status", "done");
   await expect(text(page, "No manipulation found")).toHaveCount(0);
   await button(page, "Cancel").click();
-  await expect(page.getByRole("heading", { name: "Drop a video here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Was this video edited?" })).toBeVisible();
+  await expect(rows(page)).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Open video/ })).toHaveCount(0);
   await open(page, "clean.mp4");
   await expectFrame(page, 0);
 });
@@ -379,17 +334,18 @@ test("a dropped file opens, also in place of another one", async ({ page, contex
       [content, name],
     );
     await page.dispatchEvent("body", "dragenter", { dataTransfer: transfer });
-    await expect(page.getByText("Drop to inspect this video")).toBeVisible();
+    await expect(page.getByText("Drop to check this video")).toBeVisible();
     await page.dispatchEvent("[data-testid=drop-overlay]", "drop", { dataTransfer: transfer });
-    await expect(page.getByText("Drop to inspect this video")).toHaveCount(0);
-    await expect(page.getByRole("banner")).toContainText(name);
-    await expect(page.getByRole("status").first()).toContainText("Audit finished", { timeout: 20_000 });
+    await expect(page.getByText("Drop to check this video")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+    await finished(page);
   };
   await drop("clean.mp4");
   await tab(page, "Cryptographic Hash");
   await button(page, "Copy hash").click();
   await expect(button(page, "Copied")).toBeVisible();
   await drop("clean.webm");
+  await tab(page, "Cryptographic Hash");
   await expect(button(page, "Copy hash")).toBeVisible(); // this one hasn't been copied
   await tab(page, "Verdict & Signals");
   await expect(text(page, "The content is WebM, as the name says.")).toBeVisible();
@@ -421,7 +377,7 @@ test.describe("explains what it can't do", () => {
     await open(page, "prores.mov");
     await expect(page.getByRole("heading", { name: "This browser can’t decode ProRes (apch)" })).toBeVisible();
     await expect(text(page, "No manipulation found")).toHaveCount(0);
-    await expect(page.getByRole("img", { name: "Not judged" })).toHaveCount(6); // five checks and the face
+    await expect(page.getByRole("img", { name: "Not judged", exact: true })).toHaveCount(6); // five checks and the face
     await expect(button(page, "Play")).toBeDisabled();
     await page.keyboard.press("ArrowRight");
     await expect(page.getByTestId("timecode")).toHaveText("00:00:00:01");
@@ -505,26 +461,46 @@ test.describe("explains what it can't do", () => {
   test("a name that doesn't fit the content", async ({ page }) => {
     await open(page, "webm.mp4");
     await expect(text(page, "The name says MP4, but the content is WebM.")).toBeVisible();
-    await expect(text(page, "Anomalies found")).toBeVisible();
+    await expect(headline(page)).toHaveText("Anomalies found");
   });
 });
 
 test.describe("the face check", () => {
   test("shows the verdict of the connected service", async ({ page }) => {
     await page.goto(CONNECTED);
-    await expect(text(page, "Service connected")).toBeVisible();
+    await expect(button(page, "Face check: Connected")).toBeVisible();
     await open(page, "face.mp4");
     await expect(text(page, "Likely a real person")).toBeVisible({ timeout: 30_000 });
     await expect(text(page, /\d+ of 100/)).toBeVisible();
     await expect(text(page, "The score is not a probability.")).toBeVisible();
-    await expect(page.getByRole("cell", { name: "Regions pulse in step" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Measurements" })).toContainText("Regions pulse in step");
+    await overview(page);
+    await expect(rows(page)).toContainText("Likely a real person");
+  });
+
+  test("can be repeated if it was stopped", async ({ page }) => {
+    await page.goto(CONNECTED);
+    await open(page, "face.mp4");
+    await expect(text(page, /^(Sending the video to|The service is reading)/)).toBeVisible();
+    await page.setInputFiles("input[type=file]", path("clean.mp4"));
+    const dialog = page.getByRole("dialog", { name: "Stop checking face.mp4?" });
+    await dialog.getByRole("button", { name: "Stop and open" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("clean.mp4");
+    await expect(text(page, "Can’t tell")).toBeVisible({ timeout: 30_000 });
+    await overview(page);
+    await rows(page).getByRole("link", { name: "face.mp4" }).click();
+    await expect(text(page, "This check was stopped before it had a result.")).toBeVisible();
+    await button(page, "Try again").click();
+    await expect(text(page, "Likely a real person")).toBeVisible({ timeout: 30_000 });
   });
 
   test("gives no verdict without a service", async ({ page }) => {
     await page.goto("/");
-    await expect(text(page, "Service not connected")).toBeVisible();
+    await button(page, "Face check: Not connected").click();
+    await expect(page.getByText("Start it in the main folder of the project:")).toBeVisible();
+    await page.keyboard.press("Escape");
     await open(page, "face.mp4");
-    await expect(text(page, "This check needs the face-pulse service, which isn't connected.")).toBeVisible();
+    await expect(text(page, "This check needs the face-pulse service, which isn’t connected.")).toBeVisible();
     await expect(text(page, /Likely a/)).toHaveCount(0);
     await button(page, "Try again").click();
     await expect(text(page, "Nothing runs at its address.")).toBeVisible();
@@ -533,7 +509,7 @@ test.describe("the face check", () => {
   test("can't tell without a face, and says why once", async ({ page }) => {
     await page.goto(CONNECTED);
     await open(page, "clean.mp4");
-    await expect(text(page, "Can't tell")).toBeVisible({ timeout: 30_000 });
+    await expect(text(page, "Can’t tell")).toBeVisible({ timeout: 30_000 });
     await expect(text(page, /No face was found/)).toHaveCount(1);
   });
 
@@ -554,7 +530,7 @@ test.describe("the face check", () => {
       await expect(text(page, /takes files up to 500 MB/)).toBeVisible();
       await expect(button(page, "Try again")).toHaveCount(0);
       expect(sent).toBe(0);
-      await expect(page.getByRole("status").first()).toContainText("Audit finished", { timeout: 20_000 });
+      await finished(page);
     } finally {
       rmSync(big);
     }

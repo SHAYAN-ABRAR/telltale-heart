@@ -112,10 +112,12 @@ export async function analyseFace(
       });
     if (message.type === "error") throw new Error(String(message.message));
     if (message.type === "report") {
-      if (!isFaceReport(message)) throw new Error("The service answered in a format this page doesn't know.");
+      if (!isFaceReport(message)) throw new Error("The service answered in a format this page doesn’t know.");
       // The service also sends everything its own page draws, which is several megabytes.
       const { verdict, score, summary, bpm, method, evidence, issues, seconds, readable_seconds, needed_seconds } = message;
-      return { verdict, score, summary, bpm, method, evidence, issues, seconds, readable_seconds, needed_seconds };
+      // One counts whole frames, the other up to the last one, so a face throughout gives a little more.
+      const readable = Math.min(readable_seconds, seconds);
+      return { verdict, score, summary, bpm, method, evidence, issues, seconds, readable_seconds: readable, needed_seconds };
     }
   }
   throw new Error("The service stopped before it had a result.");

@@ -7,6 +7,7 @@ import { timecode } from "@/lib/timecode";
 import { measured, type Finding, type Frames, type PixelColumn } from "@/lib/types";
 import { usePlayerState } from "@/lib/use-player";
 import { Facts, Section, type FactRow } from "./section";
+import { LEVELS } from "./ui";
 
 const ROW = 24;
 const HEADER = 28;
@@ -37,10 +38,15 @@ export function TelemetryTab({ player, frames, findings }: { player: FramePlayer
   const scroller = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 0 });
 
-  const flagged = useMemo(
-    () => [...new Set(findings.flatMap(({ from, to }) => Array.from({ length: to - from + 1 }, (_, i) => from + i)))].sort((a, b) => a - b),
-    [findings],
-  );
+  /** The most serious finding at every frame that has one. */
+  const levels = useMemo(() => {
+    const result = new Map<number, Finding["level"]>();
+    for (const level of ["notice", "anomaly", "flag"] as const)
+      for (const { from, to } of findings.filter((finding) => finding.level === level))
+        for (let i = from; i <= to; i++) result.set(i, level);
+    return result;
+  }, [findings]);
+  const flagged = useMemo(() => [...levels.keys()].sort((a, b) => a - b), [levels]);
   const total = flaggedOnly ? flagged.length : frames.count;
   const row = flaggedOnly ? flagged.indexOf(frame) : frame;
   const first = Math.max(0, Math.floor(view.top / ROW) - SPARE);
@@ -98,6 +104,7 @@ export function TelemetryTab({ player, frames, findings }: { player: FramePlayer
             {first > 0 && <tr style={{ height: first * ROW }} />}
             {rows.map((i) => {
               const show = (column: PixelColumn) => measured(frames, column, i)?.toFixed(2) ?? "–";
+              const level = levels.get(i);
               return (
                 <tr
                   key={i}
@@ -106,13 +113,14 @@ export function TelemetryTab({ player, frames, findings }: { player: FramePlayer
                   onClick={() => player.go(i)}
                   className={`cursor-pointer ${i === frame ? "bg-edge" : "hover:bg-line"}`}
                 >
-                  <td className="px-1 pl-4">
+                  <td className="relative px-1 pl-4">
+                    {level && <span title={LEVELS[level].label} className={`absolute inset-y-0.5 left-1 w-1 rounded-full ${LEVELS[level].fill}`} />}
                     {frames.key[i] === 1 && <span className="float-left text-soft">K</span>}
                     <button type="button" aria-label={`Go to frame ${i}`}>
                       {i}
                     </button>
                   </td>
-                  <td className="px-1 text-soft">{frames.time[i].toFixed(3)}</td>
+                  <td className={`px-1 ${i === frame ? "" : "text-soft"}`}>{frames.time[i].toFixed(3)}</td>
                   <td className="px-1">{bytes(frames.bytes[i])}</td>
                   <td className="px-1">{show("change")}</td>
                   <td className="px-1">{show("noise")}</td>
