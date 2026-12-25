@@ -4,9 +4,9 @@
 
 With every heartbeat your skin changes colour by about a tenth of a percent. You can't see it, but a camera can. On a real face it happens everywhere at once, because one heart drives it all. This app finds that pulse in a video, checks whether the face shares it, and shows where it is missing.
 
-![Three rendered heads with small lights spread over the face. On the real face all 77 lights blink together. On the deepfake only 8 are on. On the lip-sync fake the lights are on down to the nose, and off around the mouth and chin.](docs/pulse-map.gif)
+![One recording of a real person, shown three times with 77 small lights spread over the face. In the original, 75 lights are on and blink together. In the simulated deepfake all are off. In the simulated lip-sync fake 39 are on, and all of those around the mouth and chin are off.](docs/pulse-map.gif)
 
-*The pulse map in the app. A light is on, and blinks with the heart, where that patch of skin beats with the rest of the face. These heads are rendered, so no real person is shown.*
+*The pulse map in the app. A light is on, and blinks with the heart, where that patch of skin beats with the rest of the face. All three are the same recording of a [real person](#sources-and-licences). In the two simulated fakes, random flicker replaces the heartbeat. You can't see the difference, but the app can.*
 
 ## What it does
 
@@ -31,7 +31,7 @@ uv run telltale-heart
 
 The page opens at http://localhost:8000. Drop in an MP4, MOV or WebM file (up to 500 MB), or switch to the webcam. Ten seconds or more of a still, evenly lit face works best.
 
-No video at hand? This renders the three heads from the picture above:
+No video at hand? This makes three clips of a rendered head to try: real, deepfake and lip-sync fake.
 
 ```
 uv run python tests/synthetic_face.py clips
@@ -96,16 +96,17 @@ flowchart LR
 
 ### The pulse map
 
-The verdict rests on three large regions, because averaging a lot of skin is what makes the pulse visible. That leaves a blind spot. A lip-sync fake changes the mouth, and the three regions still share the pulse of the real person. The app would call the third head at the top "Real" and leave it at that.
+The verdict rests on three large regions, because averaging a lot of skin is what makes the pulse visible. That leaves a blind spot. A lip-sync fake changes the mouth, and the three regions still share the pulse of the real person. The app would call the third face at the top "Real" and leave it at that.
 
 So it also reads 77 small patches that cover the face, and compares the pulse of each with the regions it does *not* belong to. A patch shares even the noise of its own region, so a match there would prove nothing. A light is on from a correlation of 0.35. If the verdict is "Real" but most lights beside and below the lips are off, the summary warns you. The verdict stays the same.
 
 How to read it:
 
 - **A light that is on means something.** When patches were compared with the pulse of another person, 0.6% got that far.
-- **A light that is off proves little in a poor recording**, because small patches are noisier than large regions. In two compressed clips of people sitting still, 76 of 77 and 23 of 74 lights were on. In 11 of 16 compressed webcam recordings of real people, no more than one light in twenty was. The app tells you when the recording may be the reason.
+- **A light that is off proves little in a poor recording**, because small patches are noisier than large regions. In uncompressed webcam video of eight people sitting still, 65 to 100% of the lights were on. In two compressed clips, also of people sitting still, it was 76 of 77 and 23 of 74. In 11 of 16 compressed webcam recordings of real people, no more than one light in twenty was. The app tells you when the recording may be the reason.
 - **A few lights can be chance.** On a rendered face without any pulse, 4 to 19% came on.
-- **No real lip-sync fake was available for testing.** The dark mouth has only been shown on a rendered head.
+- **A dark mouth can be a false alarm, even in a good recording.** The app wrongly warned about the lips of one of the eight people above, and of a person in another recording. Both have beards, and hair has no pulse.
+- **No real lip-sync fake was available for testing.** The dark mouth has only been shown on a rendered head and in the simulation at the top.
 
 ## How well it works
 
@@ -174,4 +175,5 @@ The tests render a 3D head whose skin pulses as weakly as real skin, encode it a
 - This project: [MIT licence](LICENSE).
 - Method: [Wang et al. 2017](https://doi.org/10.1109/TBME.2016.2609282) (POS), [de Haan and Jeanne 2013](https://doi.org/10.1109/TBME.2013.2266196) (CHROM), [Ciftci et al. 2020](https://doi.org/10.1109/TPAMI.2020.3009287) (FakeCatcher).
 - Included files that keep their own licences: MediaPipe's face model and canonical head ([Apache 2.0](src/telltale_heart/vision/face_landmarker.LICENSE.txt)), Atkinson Hyperlegible Next ([SIL Open Font Licence](src/telltale_heart/web/fonts/LICENSE.txt)).
-- Test recordings, not included: UBFC-rPPG (Bobbia et al. 2019, for research), [MCD-rPPG](https://huggingface.co/datasets/kyegorov/mcd_rppg) (Egorov et al. 2025, CC BY 4.0), [rtfs-10k](https://huggingface.co/datasets/key0303/rtfs-10k) (CC BY-SA 4.0), [MIT's video magnification clips](https://people.csail.mit.edu/mrub/evm/) (Wu et al. 2012), [xiph.org test media](https://media.xiph.org/video/derf/).
+- Person in the pictures: from the public sample of Vital Videos ([Toye 2023](https://arxiv.org/abs/2306.11891)), whose author allows pictures of this participant to be published. The MIT licence doesn't cover these pictures.
+- Test recordings, not included: UBFC-rPPG (Bobbia et al. 2019, for research), [MCD-rPPG](https://huggingface.co/datasets/kyegorov/mcd_rppg) (Egorov et al. 2025, CC BY 4.0), [rtfs-10k](https://huggingface.co/datasets/key0303/rtfs-10k) (CC BY-SA 4.0), [MIT's video magnification clips](https://people.csail.mit.edu/mrub/evm/) (Wu et al. 2012), a [VitalLens sample](https://github.com/Rouast-Labs/vitallens-python/tree/main/examples) (Rouast Labs, MIT licence), [xiph.org test media](https://media.xiph.org/video/derf/).
