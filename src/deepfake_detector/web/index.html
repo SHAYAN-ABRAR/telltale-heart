@@ -45,7 +45,11 @@
       </div>
       <div id="actions">
         <p id="status"></p>
-        <label class="check" id="outlines-label" hidden><input type="checkbox" id="outlines" checked> Outline regions</label>
+        <div id="overlays" hidden>
+          <label class="check"><input type="checkbox" id="outlines" checked> Outline regions</label>
+          <label class="check"><input type="checkbox" id="lights" checked> Pulse map</label>
+          <p class="reading" id="map-reading"></p>
+        </div>
         <button type="button" class="button" id="cancel" hidden>Cancel</button>
         <button type="button" class="button" id="camera-stop" hidden>Stop webcam</button>
         <button type="button" class="button" id="replace" hidden>Open another video</button>

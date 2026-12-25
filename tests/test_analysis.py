@@ -11,7 +11,7 @@ from test_signals import T, beat, skin_trace
 
 from deepfake_detector import analysis
 from deepfake_detector.analysis import analyse_video, build_report, read_samples
-from deepfake_detector.vision.face import FaceReader, Sample
+from deepfake_detector.vision.face import MOUTH_PATCHES, PATCH_ZONES, FaceReader, Sample
 from deepfake_detector.vision.video import VideoInfo
 
 
@@ -62,6 +62,35 @@ def test_a_shared_pulse_is_called_real_at_the_right_rate(clip, name, scene):
 def test_regions_without_a_shared_pulse_are_called_deepfake(clip, name, scene):
     report = report_on(clip(name, **scene))
     assert report["verdict"] == "deepfake", report["summary"]
+
+
+def lit(report) -> np.ndarray:
+    """Which lights of the pulse map are on."""
+    return np.equal(report["map"], True)
+
+
+def test_the_map_lights_up_a_real_face_and_leaves_a_fake_dark(clip):
+    real, fake = report_on(clip("real.mp4")), report_on(clip("incoherent.mp4", kind="incoherent"))
+    assert len(real["map"]) == len(fake["map"]) == len(real["track"][0]["spots"])
+    assert lit(real).mean() > 0.95
+    # Not zero: this head's nose is painted with the pulse of its cheeks, up to the forehead.
+    assert lit(fake).mean() < 0.2
+    assert "mouth" not in real["summary"] + fake["summary"]
+
+
+def test_a_lip_sync_fake_passes_the_three_regions_but_not_the_map(clip):
+    report = report_on(clip("lipsync.mp4", kind="lipsync"))
+    assert report["verdict"] == "real", "the regions still hold much of the real face"
+    assert lit(report)[PATCH_ZONES == 0].mean() > 0.95
+    assert lit(report)[MOUTH_PATCHES].mean() < 0.15
+    assert "around the mouth" in report["summary"]
+
+
+def test_a_report_without_patches_has_no_map():
+    """Training keeps only what it learns from."""
+    report = build_report(real_face())
+    assert (report["verdict"], report["map"]) == ("real", None)
+    assert "mouth" not in report["summary"]
 
 
 def test_flickering_light_is_not_mistaken_for_a_pulse(clip):

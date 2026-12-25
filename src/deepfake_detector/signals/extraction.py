@@ -20,6 +20,7 @@ MAX_FPS = 60.0  # nothing real is faster, and resampling to a false rate could f
 FLAT = 2e-5  # relative colour change too small to be anything but rounding, as in a still picture
 _PROJECTION_WINDOW = 1.6  # seconds, from the POS paper: at least one beat at 40 BPM
 _LEVEL_WINDOW = 3.0  # seconds over which the wave's height is evened out
+_X, _Y = np.array([0.0, 1, -1]), np.array([-2.0, 1, 1])  # how POS mixes red, green and blue
 
 
 @dataclass
@@ -36,22 +37,27 @@ class Pulses:
 def bandpass(x: np.ndarray, fs: float) -> np.ndarray:
     """Zero-phase Butterworth filter that keeps only heart-rate frequencies."""
     sos = butter(2, BAND, "bandpass", fs=fs, output="sos")
-    return sosfiltfilt(sos, detrend(x), padlen=min(len(x) - 1, round(2 * fs)))
+    return sosfiltfilt(sos, detrend(x), padlen=min(x.shape[-1] - 1, round(2 * fs)))
 
 
 def pos(rgb: np.ndarray, fs: float) -> np.ndarray:
-    """Plane-orthogonal-to-skin pulse (Wang et al. 2017). `rgb` is (frames, 3)."""
+    """Plane-orthogonal-to-skin pulse (Wang et al. 2017). `rgb` is (frames, ..., 3).
+
+    In short windows the paper divides the colour by its mean and adds two mixes of the channels,
+    X and Y, in the ratio that cancels changes of light. Then it averages the overlapping windows.
+    Running sums give the same result fast enough for a whole face of traces at once.
+    """
     n = math.ceil(_PROJECTION_WINDOW * fs)
-    windows = np.lib.stride_tricks.sliding_window_view(rgb, n, axis=0)  # (starts, 3, n)
-    r, g, b = np.moveaxis(windows / windows.mean(axis=2, keepdims=True), 1, 0)
-    x, y = g - b, g + b - 2 * r
-    h = x + _ratio(x.std(axis=1), y.std(axis=1))[:, None] * y
-    h -= h.mean(axis=1, keepdims=True)
-    total, count = np.zeros(len(rgb)), np.zeros(len(rgb))
-    for i in range(n):
-        total[i : i + len(h)] += h[:, i]
-        count[i : i + len(h)] += 1
-    return -total / count
+    rgb = rgb / rgb.mean(axis=0)  # numbers near 1 keep the running sums exact
+    mean = _sums(rgb, n) / n
+    products = _sums(rgb[..., None] * rgb[..., None, :], n) / n
+    covariance = products / (mean[..., None] * mean[..., None, :]) - 1
+    x, y = (np.sqrt(np.maximum(mix @ covariance @ mix, 0)) for mix in (_X, _Y))
+    weights = (_X + _ratio(x, y)[..., None] * _Y) / mean  # of each channel, in every window
+    around = [(n - 1, n - 1)] + [(0, 0)] * (rgb.ndim - 1)
+    total = (rgb * _sums(np.pad(weights, around), n)).sum(axis=-1)
+    windows = _sums(np.pad(np.ones(len(mean)), n - 1), n)  # that hold each frame
+    return -(total.T / windows).T
 
 
 def chrom(rgb: np.ndarray, fs: float) -> np.ndarray:
@@ -88,7 +94,7 @@ def extract_pulses(times: np.ndarray, colour: np.ndarray) -> Pulses:
             for method, wave in raw.items():
                 wave = bandpass(wave, fs)
                 if wave.std() > FLAT:
-                    waves[method][region, inside] = _even_out(wave, fs)
+                    waves[method][region, inside] = even_out(wave, fs)
                     if method == "pos":
                         brightness = (even / even.mean(axis=0)).mean(axis=1)
                         swings.append(bandpass(brightness, fs).std() / wave.std())
@@ -128,13 +134,14 @@ def _cuts(rgb: np.ndarray, n: int) -> np.ndarray:
     return i[(step > CUT) & (step == maximum_filter1d(step, 2 * n + 1))]
 
 
-def _even_out(wave: np.ndarray, fs: float) -> np.ndarray:
+def even_out(wave: np.ndarray, fs: float) -> np.ndarray:
     """Sliding-window normalisation, so one jolt cannot outweigh every quiet beat.
 
     Stretches in which the picture is frozen are left blank.
     """
     level = _local_level(wave, round(_LEVEL_WINDOW * fs))
-    return np.where(level > FLAT, wave / np.maximum(level, 0.1 * wave.std()), np.nan)
+    least = 0.1 * wave.std(axis=-1, keepdims=True)
+    return np.where(level > FLAT, wave / np.maximum(level, least), np.nan)
 
 
 def _local_level(wave: np.ndarray, size: int) -> np.ndarray:
@@ -156,6 +163,12 @@ def _noise_floor(wave: np.ndarray, fs: float) -> float:
     average = np.median(power[above]) / math.log(2)
     density = average * 2 / (fs * (np.hanning(len(wave)) ** 2).sum())
     return math.sqrt(density * (BAND[1] - BAND[0]))
+
+
+def _sums(x: np.ndarray, n: int) -> np.ndarray:
+    """Sums over every run of `n` frames."""
+    total = np.cumsum(np.concatenate([np.zeros_like(x[:1]), x]), axis=0)
+    return total[n:] - total[:-n]
 
 
 def _ratio(a: np.ndarray, b: np.ndarray) -> np.ndarray:

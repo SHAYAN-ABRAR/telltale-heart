@@ -18,7 +18,18 @@ from .inference.classifier import Windows
 from .inference.scoring import Issue
 from .signals.extraction import METHODS, Pulses, extract_pulses
 from .signals.features import Measurement, beat_offsets, beat_times, bpm_grid, measure
-from .vision.face import COVERED, OK, REGIONS, SMALL, TURNED, FaceReader, Sample
+from .signals.pulse_map import pulse_map
+from .vision.face import (
+    COVERED,
+    MOUTH_PATCHES,
+    OK,
+    PATCH_ZONES,
+    REGIONS,
+    SMALL,
+    TURNED,
+    FaceReader,
+    Sample,
+)
 from .vision.video import Video, VideoInfo
 
 MIN_SECONDS = 5.0  # of readable face: about five heartbeats at a resting rate
@@ -45,6 +56,10 @@ class Quality:
 # what looks like a pulse may be the light: codecs keep brightness better than colour, and then POS
 # and CHROM can't fully cancel it. The README has the measurements.
 LIMITS = Quality(noise=0.0004, speed=0.1, bits_per_pixel=2.0, still=0.45, light=4.0)
+
+# A light of the pulse map is on where the pulse matches that of the rest of the face this well.
+# Only 0.6 % of the patches got this far when they were compared with the pulse of another person.
+MATCH = 0.35
 
 
 def analyse_video(path: str | Path, model=None) -> Iterator[dict]:
@@ -77,8 +92,12 @@ def read_samples(path: str | Path) -> Iterator[tuple[Sample, VideoInfo]]:
 
 def track_point(sample: Sample) -> dict:
     """What the picture overlay needs to know about one frame."""
-    outlines = [np.round(o, 4).tolist() for o in sample.outlines or []]
-    return {"t": round(sample.t, 4), "states": list(sample.states), "outlines": outlines}
+    return {
+        "t": round(sample.t, 4),
+        "states": list(sample.states),
+        "outlines": [np.round(o, 4).tolist() for o in sample.outlines or []],
+        "spots": [] if sample.spots is None else np.round(sample.spots, 3).tolist(),
+    }
 
 
 def build_report(samples: Sequence[Sample], video: VideoInfo | None = None, model=None) -> dict:
@@ -100,6 +119,10 @@ def build_report(samples: Sequence[Sample], video: VideoInfo | None = None, mode
         votes = model.predict(windows) if len(windows := Windows.of(pulses)) else [0.5]
         learned = float(np.mean(votes))
     verdict, score, summary = scoring.decide(best, issues, learned)
+    lights = _lights(samples, pulses)
+    around_mouth = [lights[i] for i in MOUTH_PATCHES] if lights else [True]
+    if verdict == scoring.REAL and around_mouth.count(True) < len(around_mouth) / 2:
+        summary += " No matching pulse was found around the mouth: the lips could still be fake."
     return {
         "verdict": verdict,
         # Rounded towards the middle, so it never shows a limit that was not reached.
@@ -111,6 +134,7 @@ def build_report(samples: Sequence[Sample], video: VideoInfo | None = None, mode
         "model": None if learned is None else model.info,  # None if it had no say
         "issues": [{"code": i.code, "message": i.message, "blocks": i.blocks} for i in issues],
         "regions": list(REGIONS),
+        "map": lights,
         "seconds": round(samples[-1].t - samples[0].t, 2) if samples else 0.0,
         "readable_seconds": round(readable, 1),
         "needed_seconds": MIN_SECONDS,
@@ -123,6 +147,18 @@ def read_pulses(samples: Sequence[Sample]) -> Pulses | None:
     if len(samples) < 2 or not any(s.states for s in samples):
         return None
     return extract_pulses(np.array([s.t for s in samples]), np.array([s.colour for s in samples]))
+
+
+def _lights(samples: Sequence[Sample], pulses: Pulses | None) -> list[bool | None] | None:
+    """Which lights of the pulse map are on, with None for patches that could not be read."""
+    if pulses is None or all(s.patches is None for s in samples):
+        return None
+    unread = np.full((len(PATCH_ZONES), 3), np.nan)
+    colour = np.array([unread if s.patches is None else s.patches for s in samples])
+    match = pulse_map(np.array([s.t for s in samples]), colour, PATCH_ZONES, pulses)
+    if not np.isfinite(match).any():
+        return None
+    return [None if math.isnan(m) else m >= MATCH for m in match.tolist()]
 
 
 def _readable_seconds(pulses: Pulses) -> float:

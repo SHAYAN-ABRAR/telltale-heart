@@ -36,6 +36,7 @@ function drawCharts(live = false) {
   strips.show(signals, method, live, live ? null : video.currentTime);
   spectrum.show(signals, method);
   showMatrix($("matrix"), signals, method);
+  viewer.light(report, method, live);
 }
 
 function clearResults() {
@@ -82,7 +83,7 @@ async function open(file) {
   }
   $("cancel").hidden = $("progress").hidden = true;
   $("replace").hidden = false;
-  $("transport").hidden = $("outlines-label").hidden = !video.videoWidth;
+  $("transport").hidden = $("overlays").hidden = !video.videoWidth;
   say(file.name);
   if (video.videoWidth && !matchMedia("(prefers-reduced-motion: reduce)").matches) play();
 }
@@ -107,7 +108,7 @@ function closeFile() {
   video.removeAttribute("src");
   video.load();
   video.hidden = true;
-  for (const id of ["transport", "outlines-label", "replace", "unplayable", "cancel", "progress"]) $(id).hidden = true;
+  for (const id of ["transport", "overlays", "replace", "unplayable", "cancel", "progress"]) $(id).hidden = true;
   $("drop").hidden = false;
   $("file").value = "";
   clearResults();
@@ -188,11 +189,11 @@ async function startCamera() {
     viewer.draw(null);
     $("stage").classList.remove("mirrored");
     $("camera").hidden = false;
-    $("camera-stop").hidden = $("outlines-label").hidden = true;
+    $("camera-stop").hidden = $("overlays").hidden = true;
   };
   stream.getVideoTracks()[0].onended = () => stopCamera("The webcam was disconnected.");
   $("camera").hidden = true;
-  $("camera-stop").hidden = $("outlines-label").hidden = false;
+  $("camera-stop").hidden = $("overlays").hidden = false;
   $("stage").classList.add("mirrored");
   video.hidden = false;
   video.srcObject = stream;
@@ -266,10 +267,7 @@ $("cancel").addEventListener("click", () => {
 });
 $("camera-start").addEventListener("click", startCamera);
 $("camera-stop").addEventListener("click", () => stopCamera());
-$("outlines").addEventListener("change", (event) => {
-  viewer.outlines = event.target.checked;
-  viewer.draw();
-});
+for (const layer of ["outlines", "lights"]) $(layer).addEventListener("change", () => viewer.draw());
 for (const name of ["pos", "chrom"]) {
   $(`method-${name}`).addEventListener("click", () => {
     method = name;

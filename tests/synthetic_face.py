@@ -27,6 +27,7 @@ LEFT_EYE = [263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373
 RIGHT_BROW = [70, 63, 105, 66, 107, 55, 65, 52, 53, 46]
 LEFT_BROW = [300, 293, 334, 296, 336, 285, 295, 282, 283, 276]
 LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185]
+NOSE_BASE = 2
 MOUTH = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191]
 FACE_OVAL = [
     10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377,
@@ -38,7 +39,7 @@ FACE_OVAL = [
 class Scene:
     """One synthetic recording. `kind` decides how the three zones pulse."""
 
-    kind: str = "real"  # real | incoherent | rhythms | still | flicker
+    kind: str = "real"  # real | lipsync | incoherent | rhythms | still | flicker
     seconds: float = 12.0
     fps: float = 30.0
     size: tuple[int, int] = (640, 480)
@@ -71,7 +72,7 @@ def heartbeat(t: np.ndarray, bpm: float, rng: np.random.Generator, delay: float 
 def zone_signals(scene: Scene, t: np.ndarray) -> np.ndarray:
     """Pulse of each zone over time, shape (len(t), 3)."""
     rng = np.random.default_rng(scene.seed)
-    if scene.kind == "real":
+    if scene.kind in ("real", "lipsync"):
         delays = (0.0, 0.012, 0.015)  # blood reaches the cheeks a few milliseconds apart
         return np.stack(
             [heartbeat(t, scene.bpm, np.random.default_rng(scene.seed), d) for d in delays], axis=1
@@ -240,6 +241,8 @@ class Head:
                     image, _pt(iris), max(1, round(0.012 * unit)), (12, 12, 12), -1, cv2.LINE_AA
                 )
                 fill(brow, (30, 36, 46))
+        if self.scene.kind == "lipsync":  # such fakes repaint everything below the nose
+            zones[round(pixels[NOSE_BASE, 1]) :] = 0
         features = np.zeros((height, width), np.uint8)
         for shape in (LIPS, RIGHT_EYE, LEFT_EYE, RIGHT_BROW, LEFT_BROW):
             cv2.fillPoly(features, [np.round(pixels[shape]).astype(np.int32)], 1)
@@ -321,5 +324,5 @@ def write_video(path: Path, scene: Scene, crf: int = 0, live: bool = False) -> P
 if __name__ == "__main__":
     folder = Path(sys.argv[1] if len(sys.argv) > 1 else "clips")
     folder.mkdir(parents=True, exist_ok=True)
-    for kind in ("real", "incoherent"):
+    for kind in ("real", "incoherent", "lipsync"):
         print(write_video(folder / f"synthetic-{kind}.mp4", Scene(kind=kind, seconds=15)))

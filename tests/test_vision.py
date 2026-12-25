@@ -3,9 +3,9 @@
 import cv2
 import numpy as np
 import pytest
-from synthetic_face import ZONES, Head, Scene, frames
+from synthetic_face import LEFT_EYE, LIPS, NOSE_BASE, RIGHT_EYE, ZONES, Head, Scene, frames
 
-from deepfake_detector.vision.face import REGIONS, FaceReader
+from deepfake_detector.vision.face import MOUTH_PATCHES, PATCH_ZONES, REGIONS, FaceReader
 
 
 def read(scene, frame=None):
@@ -79,3 +79,58 @@ def test_a_distant_face_is_reported_as_too_small():
     canvas[180:300, 240:400] = small
     sample = read(None, canvas)
     assert sample.states == () or set(sample.states) <= {"small", "turned"}
+
+
+def test_patches_are_spread_evenly_over_all_bare_skin():
+    scene = Scene(sway=0)
+    zones = Head(scene).draw(0)[1]
+    spots = read(scene).spots * scene.size
+    x, y = np.round(spots).astype(int).T
+    assert (zones[y, x].sum(axis=1) > 0.6).all(), "every patch must lie on skin"
+    gaps = np.linalg.norm(spots[:, None] - spots[None], axis=2)
+    np.fill_diagonal(gaps, np.inf)
+    face = np.ptp(np.nonzero(zones.sum(axis=2) > 0.5)[1])
+    assert gaps.min() > 0.05 * face and gaps.min(axis=1).max() < 0.12 * face
+
+
+@pytest.mark.parametrize("zone", range(3))
+def test_a_patch_sees_only_the_skin_around_it(zone):
+    base, zones = Head(Scene(sway=0)).draw(0)
+    dimmed = base * (1 - 0.1 * zones[..., [zone]])
+    before, after = (read(None, image.astype(np.uint8)) for image in (base, dimmed))
+    x, y = np.round(before.spots * (640, 480)).astype(int).T
+    share = cv2.blur(zones[..., zone], (25, 25))[y, x]
+    change = 1 - (after.patches / before.patches).mean(axis=1)
+    assert change[share > 0.99] == pytest.approx(0.1, abs=0.02)
+    assert abs(change[share < 0.01]).max() < 0.03, "the mesh itself moves a little"
+    assert (share[zone == PATCH_ZONES] > 0.5).mean() > 0.7, "zones match the anatomy"
+
+
+def test_the_mouth_patches_are_the_ones_beside_and_below_the_lips():
+    spots = read(Scene(sway=0)).spots * (640, 480)
+    face = np.float32(Head(Scene(sway=0)).project(0)[1])
+    lips, reach = cv2.convexHull(face[LIPS]), 0.135 * np.ptp(face[:, 0])
+    near = [cv2.pointPolygonTest(lips, spot, True) > -reach for spot in spots.tolist()]
+    under_the_nose = spots[:, 1] > face[NOSE_BASE, 1]
+    assert set(np.flatnonzero(near & under_the_nose)) == set(MOUTH_PATCHES)
+
+
+def test_a_blink_does_not_reach_the_patches():
+    frame = next(frames(Scene(sway=0)))[1]
+    pixels = Head(Scene()).project(0)[1]
+    closed = frame.copy()
+    for eye in (LEFT_EYE, RIGHT_EYE):
+        cv2.fillPoly(closed, [np.int32(pixels[eye])], (90, 120, 170))
+    change = read(None, closed).patches / read(None, frame).patches - 1
+    assert abs(change).max() < 0.06, "the mesh itself moves a little"
+
+
+def test_patches_turned_away_or_out_of_the_picture_are_not_read():
+    turned = read(Scene(yaw=lambda t: 40))
+    seen = np.isfinite(turned.patches).all(axis=1)
+    assert not seen[PATCH_ZONES == 1].any()
+    assert seen[PATCH_ZONES == 2].mean() > 0.8
+    cut = next(frames(Scene(sway=0)))[1][:330]  # the picture ends between the nose and the mouth
+    low = read(None, cut)
+    below = low.spots[:, 1] > 1.05
+    assert below.any() and np.isnan(low.patches[below]).all()

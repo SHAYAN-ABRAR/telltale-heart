@@ -4,10 +4,12 @@ Chrome or Edge is needed: Playwright's own Chromium cannot play H.264.
 """
 
 import json
+import re
 import socket
 import threading
 import time
 from contextlib import contextmanager
+from itertools import pairwise
 
 import cv2
 import numpy as np
@@ -177,6 +179,8 @@ def test_uploading_a_real_face_and_using_every_playback_and_chart_control(page, 
     after = [pixels(page, "waves"), pixels(page, "spectrum"), page.inner_text("#matrix")]
     assert all(a != b for a, b in zip(drawn, after, strict=True))
 
+    page.get_by_label("Pulse map").uncheck()
+    assert ink(page, "overlay") > 1000
     page.get_by_label("Outline regions").uncheck()
     assert ink(page, "overlay") == 0
     page.get_by_label("Outline regions").check()
@@ -196,7 +200,53 @@ def test_dropping_a_fake_webm_on_the_page(page, clip):
     expect(page.locator("#word")).to_have_text("Deepfake", timeout=ANALYSIS)
     expect(page.locator("#summary")).to_contain_text("do not share one")
     expect(page.locator("#matrix")).to_contain_text("unrelated")
+    expect(page.locator("#map-reading")).to_contain_text("no pulse that the whole face shares")
     wait_until_playing(page, 0.3)
+
+
+def test_the_pulse_map_blinks_with_the_heart(browser, address, clip):
+    *_, report = analysis.analyse_video(clip("real.mp4"))
+    beats = report["signals"][report["method"]]["beats"][0]
+    for page in opened(browser, address, reduced_motion="no-preference"):
+        page.set_input_files("#file", clip("real.mp4"))
+        reading = re.compile(r"7\d of 77 lights are on")
+        expect(page.locator("#map-reading")).to_have_text(reading, timeout=ANALYSIS)
+        page.get_by_role("button", name="Pause").click()
+        page.get_by_label("Outline regions").uncheck()
+        slider, sizes = page.get_by_role("slider", name="Position in the video"), []
+        for beat, following in pairwise(beats[2:8]):
+            for time_ in (beat, (beat + following) / 2):
+                slider.fill(str(time_))
+                sizes.append(ink(page, "overlay"))
+        assert min(sizes[::2]) > 1.2 * max(sizes[1::2]), "larger on every beat than between beats"
+
+
+def test_what_the_map_says_never_contradicts_the_verdict(page, clip):
+    *_, report = analysis.analyse_video(clip("real.mp4"))
+    cases = [  # verdict, the verdict that a problem casts doubt on, lights on, what to say
+        ("real", "", 77, "77 lights are on. There the skin beats with the rest of the face."),
+        ("real", "", 40, "Where a light is off, no matching pulse was found."),
+        ("real", "deepfake", 40, "The others may be off only because of the recording."),
+        ("real", "", 5, "5 of 77 lights are on. The recording is not good enough for the map."),
+        ("inconclusive", "deepfake", 5, "The recording is not good enough for the map."),
+        ("inconclusive", "all", 5, "The recording is not good enough for the map."),
+        ("inconclusive", "real", 77, "There the skin changes with the rest of the face, but"),
+        ("deepfake", "", 5, "There is no pulse that the whole face shares."),
+    ]
+    page.route("**/api/analyse", lambda route: route.fulfill(body=json.dumps(report) + "\n"))
+    for verdict, blocks, on, says in cases:
+        report |= {"verdict": verdict, "map": [True] * on + [False] * (77 - on)}
+        report["issues"] = [{"code": "", "message": "", "blocks": blocks}]
+        page.set_input_files("#file", clip("real.mp4"))
+        expect(page.locator("#map-reading")).to_contain_text(says)
+        page.get_by_role("button", name="Open another video").click()
+
+
+def test_a_lip_sync_fake_is_dark_below_the_nose(page, clip):
+    page.set_input_files("#file", clip("lipsync.mp4", kind="lipsync"))
+    expect(page.locator("#word")).to_have_text("Real", timeout=ANALYSIS)
+    expect(page.locator("#map-reading")).to_contain_text("no matching pulse was found")
+    expect(page.locator("#summary")).to_contain_text("around the mouth")
 
 
 def test_a_trained_model_decides_and_says_how_good_it_is(browser, clip):
@@ -330,10 +380,14 @@ def test_the_webcam_reaches_a_verdict_and_stops(launch, address, tmp_path, kind,
         assert ink(page, "overlay") > 1000
         expect(page.locator("#word")).to_have_text(word, timeout=30_000)
         expect(page.locator("#status")).to_contain_text("Verdict covers the last")
+        page.get_by_label("Outline regions").uncheck()
+        expect(page.locator("#map-reading")).to_contain_text("of 77 lights are on")
+        assert ink(page, "overlay") > 1000, "the lights alone"
         page.locator("#method-chrom").click()
         expect(page.locator("#method-chrom")).to_have_attribute("aria-pressed", "true")
         page.get_by_role("button", name="Stop webcam").click()
         expect(page.get_by_role("button", name="Start webcam")).to_be_visible()
+        expect(page.locator("#map-reading")).to_be_hidden()
         expect(page.locator("#word")).to_be_visible()  # the last verdict stays on screen
         page.get_by_role("button", name="Video file").click()
         expect(page.get_by_text("Drop a video here")).to_be_visible()

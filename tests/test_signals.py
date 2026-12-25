@@ -1,11 +1,14 @@
 """Signal processing, checked against traces whose pulse is known exactly."""
 
+import math
+
 import numpy as np
 import pytest
 from synthetic_face import PULSE_RGB, heartbeat
 
 from deepfake_detector.signals.extraction import bandpass, chrom, extract_pulses, pos
 from deepfake_detector.signals.features import beat_offsets, beat_times, measure
+from deepfake_detector.signals.pulse_map import pulse_map
 
 FS = 30.0
 SKIN = np.array([170.0, 120.0, 95.0])
@@ -34,6 +37,20 @@ def dominant_bpm(x, fs=FS):
 def test_methods_recover_the_heart_rate(method, bpm):
     wave = bandpass(method(skin_trace(beat(bpm)), FS), FS)
     assert dominant_bpm(wave) == pytest.approx(bpm, abs=3)
+
+
+def test_pos_gives_what_the_paper_describes_for_many_traces_at_once():
+    flicker = 0.02 * np.sin(2 * np.pi * 1.9 * T)
+    colour = np.stack([skin_trace(beat(b), light=flicker, seed=b) for b in (58, 96)], axis=1)
+    n = math.ceil(1.6 * FS)
+    expected, count = np.zeros(colour.shape[:2]), np.zeros((len(T), 1))
+    for window in (slice(start, start + n) for start in range(len(T) - n + 1)):
+        r, g, b = np.moveaxis(colour[window] / colour[window].mean(axis=0), 2, 0)
+        x, y = g - b, g + b - 2 * r
+        h = x + x.std(axis=0) / y.std(axis=0) * y
+        expected[window] += h - h.mean(axis=0)
+        count[window] += 1
+    assert np.allclose(pos(colour, FS), -expected / count, rtol=0, atol=1e-8)  # waves reach 1e-3
 
 
 @pytest.mark.parametrize("method", [pos, chrom])
@@ -163,3 +180,49 @@ def test_a_frozen_picture_has_nothing_to_read():
     colour = np.tile(SKIN, (len(T), 3, 1))
     assert measure(extract_pulses(T, colour), "pos") is None
     assert measure(extract_pulses(T, colour), "chrom") is None
+
+
+ZONES = np.repeat([0, 1, 2], 6)  # six patches in each region
+
+
+def map_of(patch_pulses, region_pulses, seen=True):
+    """The pulse map of patches and regions that carry these pulses."""
+    regions = np.stack([skin_trace(p, seed=s) for s, p in enumerate(region_pulses)], axis=1)
+    patches = np.stack(
+        [skin_trace(p, noise=0.05, seed=9 + s) for s, p in enumerate(patch_pulses)], axis=1
+    )
+    patches = np.where(np.atleast_3d(seen), patches, np.nan)
+    return pulse_map(T, patches, ZONES, extract_pulses(T, regions))
+
+
+def test_the_map_lights_up_only_where_the_shared_pulse_is():
+    shared, nothing = beat(72), np.zeros(len(T))
+    match = map_of([shared] * 14 + [nothing] * 4, [shared] * 3)
+    assert match[:14].min() > 0.6 > 0.3 > match[14:].max()
+
+
+def test_a_patch_that_only_follows_its_own_region_stays_dark():
+    """As on a deepfake: a patch shares everything with the region it lies in, also the noise."""
+    pulses = [beat(b, seed=b) for b in (58, 79, 106)]
+    assert map_of([pulses[z] for z in ZONES], pulses).max() < 0.3
+
+
+def test_one_region_out_of_step_is_the_only_dark_one():
+    shared, own = beat(72), beat(95, seed=4)
+    match = map_of([own if z == 1 else shared for z in ZONES], [shared, own, shared])
+    assert match[ZONES != 1].min() > 0.6 > 0.3 > match[ZONES == 1].max()
+
+
+def test_the_map_skips_moments_without_a_patch_and_patches_hardly_ever_seen():
+    seen = np.ones((len(T), len(ZONES)), bool)
+    seen[200:260, 3] = False
+    seen[100:, 5] = False
+    match = map_of([beat()] * len(ZONES), [beat()] * 3, seen)
+    assert match[3] > 0.6
+    assert np.isnan(match[5]) and np.isfinite(np.delete(match, 5)).all()
+
+
+def test_the_map_of_a_picture_that_never_changes_is_dark():
+    still = np.tile(SKIN, (len(T), len(ZONES), 1))
+    match = pulse_map(T, still, ZONES, extract_pulses(T, still[:, :3]))
+    assert not (match > 0).any()
