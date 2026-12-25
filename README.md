@@ -1,4 +1,6 @@
-# Deepfake detector
+# Telltale Heart
+
+**A deepfake detector that looks for the heartbeat in a face.** It is named after Edgar Allan Poe's *The Tell-Tale Heart*, in which a heartbeat gives the culprit away.
 
 With every heartbeat your skin changes colour by about a tenth of a percent. You can't see it, but a camera can. On a real face it happens everywhere at once, because one heart drives it all. This app finds that pulse in a video, checks whether the face shares it, and shows where it is missing.
 
@@ -21,10 +23,10 @@ With every heartbeat your skin changes colour by about a tenth of a percent. You
 You need [uv](https://docs.astral.sh/uv/), and Chrome or Edge for the page.
 
 ```
-git clone https://github.com/SHAYAN-ABRAR/deepfake-detector.git
-cd deepfake-detector
+git clone https://github.com/SHAYAN-ABRAR/telltale-heart.git
+cd telltale-heart
 uv sync
-uv run deepfake-detector
+uv run telltale-heart
 ```
 
 The page opens at http://localhost:8000. Drop in an MP4, MOV or WebM file (up to 500 MB), or switch to the webcam. Ten seconds or more of a still, evenly lit face works best.
@@ -38,8 +40,8 @@ uv run python tests/synthetic_face.py clips
 Without the page, which also reads AVI files such as those of UBFC-rPPG:
 
 ```
-uv run deepfake-detector analyse clip.mp4
-uv run deepfake-detector analyse clip.mp4 --json
+uv run telltale-heart analyse clip.mp4
+uv run telltale-heart analyse clip.mp4 --json
 ```
 
 It was built and tested on Windows 11 with Python 3.14. macOS, Linux, Firefox and Safari are untested.
@@ -151,7 +153,7 @@ By default only your own computer can reach the server. `--host 0.0.0.0` opens i
 
 ## Code
 
-| Folder in `src/deepfake_detector` | Job |
+| Folder in `src/telltale_heart` | Job |
 |---|---|
 | `vision/` | video files to frames, frames to skin colour per region and patch |
 | `signals/` | skin colour to pulse waves (`extraction.py`), waves to measurements (`features.py`) and to the map (`pulse_map.py`) |
@@ -169,6 +171,7 @@ The tests render a 3D head whose skin pulses as weakly as real skin, encode it a
 
 ## Sources and licences
 
+- This project: [MIT licence](LICENSE).
 - Method: [Wang et al. 2017](https://doi.org/10.1109/TBME.2016.2609282) (POS), [de Haan and Jeanne 2013](https://doi.org/10.1109/TBME.2013.2266196) (CHROM), [Ciftci et al. 2020](https://doi.org/10.1109/TPAMI.2020.3009287) (FakeCatcher).
-- Included files: MediaPipe's face model and canonical head ([Apache 2.0](src/deepfake_detector/vision/face_landmarker.LICENSE.txt)), Atkinson Hyperlegible Next ([SIL Open Font Licence](src/deepfake_detector/web/fonts/LICENSE.txt)).
+- Included files that keep their own licences: MediaPipe's face model and canonical head ([Apache 2.0](src/telltale_heart/vision/face_landmarker.LICENSE.txt)), Atkinson Hyperlegible Next ([SIL Open Font Licence](src/telltale_heart/web/fonts/LICENSE.txt)).
 - Test recordings, not included: UBFC-rPPG (Bobbia et al. 2019, for research), [MCD-rPPG](https://huggingface.co/datasets/kyegorov/mcd_rppg) (Egorov et al. 2025, CC BY 4.0), [rtfs-10k](https://huggingface.co/datasets/key0303/rtfs-10k) (CC BY-SA 4.0), [MIT's video magnification clips](https://people.csail.mit.edu/mrub/evm/) (Wu et al. 2012), [xiph.org test media](https://media.xiph.org/video/derf/).

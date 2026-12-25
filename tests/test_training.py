@@ -11,13 +11,13 @@ import torch
 from synthetic_face import heartbeat
 from test_signals import FS, T, skin_trace
 
-from deepfake_detector.analysis import LIMITS, build_report
-from deepfake_detector.cli import main
-from deepfake_detector.inference import network
-from deepfake_detector.inference.classifier import ModelError, Windows, kinds, load
-from deepfake_detector.signals.extraction import bandpass, extract_pulses
-from deepfake_detector.training import Clip, _splits, read_list, train
-from deepfake_detector.vision.face import Sample
+from telltale_heart.analysis import LIMITS, build_report
+from telltale_heart.cli import main
+from telltale_heart.inference import network
+from telltale_heart.inference.classifier import ModelError, Windows, kinds, load
+from telltale_heart.signals.extraction import bandpass, extract_pulses
+from telltale_heart.training import Clip, _splits, read_list, train
+from telltale_heart.vision.face import Sample
 
 
 @pytest.fixture(autouse=True)

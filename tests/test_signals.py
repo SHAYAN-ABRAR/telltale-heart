@@ -6,9 +6,9 @@ import numpy as np
 import pytest
 from synthetic_face import PULSE_RGB, heartbeat
 
-from deepfake_detector.signals.extraction import bandpass, chrom, extract_pulses, pos
-from deepfake_detector.signals.features import beat_offsets, beat_times, measure
-from deepfake_detector.signals.pulse_map import pulse_map
+from telltale_heart.signals.extraction import bandpass, chrom, extract_pulses, pos
+from telltale_heart.signals.features import beat_offsets, beat_times, measure
+from telltale_heart.signals.pulse_map import pulse_map
 
 FS = 30.0
 SKIN = np.array([170.0, 120.0, 95.0])

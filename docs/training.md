@@ -4,8 +4,8 @@ The built-in rules need no training data. If you have labelled videos, a trained
 
 ```
 uv sync --extra train
-uv run deepfake-detector train list.csv
-uv run deepfake-detector serve --model models/pulse.json
+uv run telltale-heart train list.csv
+uv run telltale-heart serve --model models/pulse.json
 ```
 
 `list.csv` names the videos, relative to itself:

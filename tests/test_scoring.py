@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from deepfake_detector.inference.scoring import RULES, Issue, decide, evidence, score
-from deepfake_detector.signals.features import Measurement
+from telltale_heart.inference.scoring import RULES, Issue, decide, evidence, score
+from telltale_heart.signals.features import Measurement
 
 
 def measurement(**changes) -> Measurement:

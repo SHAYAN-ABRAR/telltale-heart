@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from synthetic_face import LEFT_EYE, LIPS, NOSE_BASE, RIGHT_EYE, ZONES, Head, Scene, frames
 
-from deepfake_detector.vision.face import MOUTH_PATCHES, PATCH_ZONES, REGIONS, FaceReader
+from telltale_heart.vision.face import MOUTH_PATCHES, PATCH_ZONES, REGIONS, FaceReader
 
 
 def read(scene, frame=None):

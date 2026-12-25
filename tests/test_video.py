@@ -7,7 +7,7 @@ import av
 import numpy as np
 import pytest
 
-from deepfake_detector.vision.video import Video, VideoError
+from telltale_heart.vision.video import Video, VideoError
 
 TICK = Fraction(1, 1000)
 # Dark at the top left and bright elsewhere, so that any turn or flip shows.

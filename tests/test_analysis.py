@@ -9,10 +9,10 @@ import pytest
 from synthetic_face import Scene, frames
 from test_signals import T, beat, skin_trace
 
-from deepfake_detector import analysis
-from deepfake_detector.analysis import analyse_video, build_report, read_samples
-from deepfake_detector.vision.face import MOUTH_PATCHES, PATCH_ZONES, FaceReader, Sample
-from deepfake_detector.vision.video import VideoInfo
+from telltale_heart import analysis
+from telltale_heart.analysis import analyse_video, build_report, read_samples
+from telltale_heart.vision.face import MOUTH_PATCHES, PATCH_ZONES, FaceReader, Sample
+from telltale_heart.vision.video import VideoInfo
 
 
 def report_on(path) -> dict:

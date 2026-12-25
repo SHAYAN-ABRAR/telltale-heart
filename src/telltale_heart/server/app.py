@@ -26,13 +26,13 @@ WEB = Path(__file__).parents[1] / "web"
 # What bytes 4 to 8 of an MP4 or MOV can say. Old MOV files start without "ftyp".
 MP4_STARTS = (b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip")
 WEBM_START = b"\x1aE\xdf\xa3"
-log = logging.getLogger("deepfake_detector")
+log = logging.getLogger("telltale_heart")
 
 
 def create_app(model=None) -> FastAPI:
     """The whole application. A trained `model` decides in place of the built-in rules."""
     guard = [Depends(_own_page_only)]
-    app = FastAPI(title="Deepfake detector", docs_url=None, redoc_url=None, dependencies=guard)
+    app = FastAPI(title="Telltale Heart", docs_url=None, redoc_url=None, dependencies=guard)
     uploads, cameras = asyncio.Semaphore(MAX_PARALLEL), asyncio.Semaphore(MAX_PARALLEL)
 
     @app.exception_handler(ClientDisconnect)
@@ -90,7 +90,7 @@ def _own_page_only(connection: HTTPConnection):
 
 async def _save(request: Request) -> Path:
     """Writes the body to a temporary file, refusing anything too large or not a video."""
-    handle, name = tempfile.mkstemp(prefix="deepfake-detector-")
+    handle, name = tempfile.mkstemp(prefix="telltale-heart-")
     path, size, start = Path(name), 0, b""
     try:
         with os.fdopen(handle, "wb") as file:

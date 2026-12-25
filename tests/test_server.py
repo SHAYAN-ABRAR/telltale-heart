@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from synthetic_face import Scene, frames
 
-from deepfake_detector.server import app as server
+from telltale_heart.server import app as server
 
 
 @pytest.fixture
@@ -28,7 +28,7 @@ def upload(client, content: bytes) -> list[dict]:
 
 
 def temporary_files() -> set[Path]:
-    return set(Path(tempfile.gettempdir()).glob("deepfake-detector-*"))
+    return set(Path(tempfile.gettempdir()).glob("telltale-heart-*"))
 
 
 def test_upload_streams_progress_then_a_report_and_leaves_no_file(client, clip):

@@ -19,9 +19,9 @@ from playwright.sync_api import Error, expect, sync_playwright
 from synthetic_face import Scene, frames
 from test_training import Always, recording
 
-from deepfake_detector import analysis
-from deepfake_detector.server.app import create_app
-from deepfake_detector.vision.face import Sample
+from telltale_heart import analysis
+from telltale_heart.server.app import create_app
+from telltale_heart.vision.face import Sample
 
 ANALYSIS = 60_000  # ms allowed for an analysis on a busy machine
 

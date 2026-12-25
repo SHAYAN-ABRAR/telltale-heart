@@ -12,7 +12,7 @@ from .vision.video import VideoError
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="deepfake-detector", description=__doc__)
+    parser = argparse.ArgumentParser(prog="telltale-heart", description=__doc__)
     commands = parser.add_subparsers(dest="command")
     serve = commands.add_parser("serve", help="open the app in your browser (default)")
     serve.add_argument(
