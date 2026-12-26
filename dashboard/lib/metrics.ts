@@ -1,6 +1,7 @@
 /**
- * Measurements on the brightness plane of one decoded frame. The plane comes straight from the
- * decoder, so there is no colour conversion and the same file gives the same numbers everywhere.
+ * Measurements on the brightness plane of one decoded frame. In Chrome on a computer the plane comes
+ * straight from the decoder, without a colour conversion. Other browsers may hand over RGB instead,
+ * which changes the numbers slightly.
  */
 
 /** Each frame is also averaged down to this many areas, to compare content without its grain. */

@@ -8,7 +8,7 @@ Was this video edited? The dashboard opens it in your browser, looks at every si
 
 *In this clip two seconds were covered with earlier footage. The timeline marks the copy in red and outlines the place it was taken from. A click on a finding leads to its exact frame. [Where the clip comes from](#examples).*
 
-Every number on the page is read or computed from the file you open. The same file gives the same numbers every time, and what can't be measured is shown as "not judged", never as passed.
+Every number on the page is read or computed from the file you open. In the same browser, the same file always gives the same numbers, and what can't be measured is shown as "not judged", never as passed.
 
 ## Start
 
@@ -107,7 +107,8 @@ The limits were set with these seven clips, so expect less on others. For false 
 
 ## Limits
 
-- **Codecs:** Chrome decodes H.264, VP8, VP9 and AV1. HEVC needs a video card that supports it. For anything else, such as ProRes, you still get the hash, the metadata and the list of frames, and the page says that the pixels weren't measured. Firefox on Android decodes nothing for a page, so use another browser there.
+- **Codecs:** Chrome decodes H.264, VP8, VP9 and AV1. HEVC needs a video card that supports it. For anything else, such as ProRes, you still get the hash, the metadata and the list of frames, and the page says that the pixels weren't measured.
+- **Browsers:** Chrome on Android and Firefox on a computer hand over the pixels as RGB, so their numbers differ slightly from those of Chrome on a computer. The results held: on the 36 clips above, every check came to the same one in Firefox 162 and in a Chrome set up like an Android phone. Firefox on Android decodes nothing for a page, so use another browser there.
 - **Length:** the pixels of the first 200,000 frames are measured, which is almost two hours at 30 frames a second. Repeats are searched in the first 20,000. A check that has seen only a part of the video doesn't pass it, but shows as "not judged".
 - **Damaged files:** measuring ends at the first frame that can't be decoded. The viewer still shows the intact frames after it.
 - **Speed:** a file of 770 MB with 14,160 frames took 68 seconds on the test computer. You can already step through it after 3.

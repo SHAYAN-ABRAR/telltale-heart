@@ -162,7 +162,8 @@ class LumaReader {
   }
 
   /**
-   * For formats without a brightness plane, such as RGB, or 10-bit HEVC as video cards hand it out.
+   * For formats without a brightness plane: RGB, as in Firefox and in Chrome on Android, or 10-bit
+   * HEVC as video cards hand it out.
    * Brightness planes run from 16 to 235, so this one does too: the limits then mean the same.
    */
   private fromCanvas(sample: VideoSample, width: number, height: number) {
