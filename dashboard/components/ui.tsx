@@ -111,6 +111,11 @@ export function Button({ kind, className = "", ...props }: ComponentProps<"butto
   return <button type="button" className={`${buttonClass(kind)} ${className}`} {...props} />;
 }
 
+/** Opens beside the app, because leaving it would end a check that is still running. */
+export function OutLink(props: { href: string; children: React.ReactNode }) {
+  return <a target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-soft" {...props} />;
+}
+
 export function IconButton({ label, className = "", ...props }: ComponentProps<"button"> & { label: string }) {
   return (
     <button

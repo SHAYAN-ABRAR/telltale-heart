@@ -48,6 +48,7 @@ export function Viewer({ player, video, audio, frames, findings, pictures, onCho
   const worst = (["flag", "anomaly"] as const).find((level) => here.some((e) => e.level === level));
   const still = onChoose ? pictureAt(pictures, frames.time[frame]) : undefined;
   const last = frames.count - 1;
+  const noDecoder = typeof VideoDecoder === "undefined"; // as in Firefox on Android
 
   return (
     <section id="viewer" aria-label="Video" className="flex min-h-0 flex-1 scroll-mt-18 flex-col overflow-hidden rounded-xl border border-line bg-panel">
@@ -63,11 +64,13 @@ export function Viewer({ player, video, audio, frames, findings, pictures, onCho
         {!video.decoder && (
           <div className="absolute inset-0 grid place-items-center overflow-y-auto p-8">
             <div className="max-w-md">
-              <h2 className="text-lg font-semibold tracking-tight">This browser can’t decode {video.codecName}</h2>
+              <h2 className="text-lg font-semibold tracking-tight">This browser can’t decode {noDecoder ? "video" : video.codecName}</h2>
               <p className="mt-2 text-soft">
                 So there is no picture here and the pixels weren’t measured. The hash, the metadata and the
-                size and time of every frame are complete. To get the rest, open the file in a browser that
-                plays this codec, or check a copy in H.264, VP9 or AV1, which counts as a new file.
+                size and time of every frame are complete. To get the rest,{" "}
+                {noDecoder
+                  ? "use a current version of Chrome, Edge or Safari, or Firefox on a computer."
+                  : "open the file in a browser that plays this codec, or check a copy in H.264, VP9 or AV1, which counts as a new file."}
               </p>
             </div>
           </div>

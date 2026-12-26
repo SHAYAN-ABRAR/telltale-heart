@@ -1,0 +1,56 @@
+# Publishes the dashboard at https://shayan-abrar.github.io/telltale-heart/ whenever it changes on main.
+name: Dashboard on GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: [dashboard/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: dashboard
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build:online
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dashboard/out
+
+  # Only this job may publish, and it runs none of the packages.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -4,6 +4,7 @@ import { BookOpen, Check, Copy, FileVideo, HeartPulse, LayoutGrid, RotateCw } fr
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { ONLINE } from "@/lib/site";
 import type { Audit } from "@/lib/use-audit";
 import { integrity } from "@/lib/verdict";
 import { checkService } from "@/services/forensicsApi";
@@ -17,6 +18,7 @@ const item = (active: boolean) => `${ITEM} ${active ? "bg-raised text-ink" : "te
 export function Shell({ children }: { children: React.ReactNode }) {
   const { audit } = useApp();
   const path = usePathname();
+  const guide = path.startsWith("/guide"); // online there is a slash at the end
   return (
     <div className="flex min-h-dvh max-md:flex-col print:block">
       <header className="sticky top-0 z-30 flex shrink-0 items-center gap-1 border-line bg-canvas max-md:h-16 max-md:border-b max-md:px-2 md:h-dvh md:w-20 md:flex-col md:border-r md:py-3 print:hidden">
@@ -28,11 +30,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <LayoutGrid size={18} /> Videos
           </Link>
           {audit && <OpenVideo audit={audit} />}
-          <Link href="/guide" className={item(path === "/guide")} aria-current={path === "/guide" ? "page" : undefined}>
+          <Link href="/guide" className={item(guide)} aria-current={guide ? "page" : undefined}>
             <BookOpen size={18} /> Guide
           </Link>
         </nav>
-        <FaceService />
+        {!ONLINE && <FaceService />}
       </header>
       <div className="min-w-0 flex-1">{children}</div>
       <DropOverlay />
@@ -52,7 +54,7 @@ function Logo() {
 function OpenVideo({ audit }: { audit: Audit }) {
   const { status, file, hash, pictures, steps, checks, partial } = audit;
   const id = useSearchParams().get("id");
-  const active = usePathname() === "/video" && (!id || id === hash);
+  const active = usePathname().startsWith("/video") && (!id || id === hash);
   const picture = pictures[pictures.length >> 1];
   const { done, total } = steps.pixels;
   return (

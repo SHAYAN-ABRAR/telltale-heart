@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Shortcuts } from "@/components/viewer";
-import { LevelIcon, LEVELS } from "@/components/ui";
+import { LevelIcon, LEVELS, OutLink } from "@/components/ui";
 import { CHECKS } from "@/lib/checks";
+import { INSTALL, ONLINE, publicFile } from "@/lib/site";
 import type { Level } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Guide" };
@@ -99,11 +100,21 @@ export default function Guide() {
             It needs a clear, well-lit face for several seconds, and heavy compression can hide the pulse. Then it says
             that it can’t tell. A good face swap can also carry over the pulse of the video it was made from.
           </p>
-          <p>
-            The Python service of this project does the measuring. Start it in the main folder, and the mark at the
-            bottom of the menu turns green:
-          </p>
-          <pre className="figures overflow-x-auto rounded-lg border border-line bg-panel px-4 py-3 text-[13px]">uv run telltale-heart serve</pre>
+          {ONLINE ? (
+            <p>
+              This online version can’t do that, because the measuring is done by a Python program. You can{" "}
+              <OutLink href={INSTALL}>run it on your own computer</OutLink>. Without it, no result says whether a face is
+              real.
+            </p>
+          ) : (
+            <>
+              <p>
+                The Python service of this project does the measuring. Start it in the main folder, and the mark at the
+                bottom of the menu turns green:
+              </p>
+              <pre className="figures overflow-x-auto rounded-lg border border-line bg-panel px-4 py-3 text-[13px]">uv run telltale-heart serve</pre>
+            </>
+          )}
         </Part>
 
         <Part id="keys">
@@ -115,20 +126,34 @@ export default function Guide() {
         <Part id="privacy">
           <p>
             Your browser reads the video straight from your disk and measures it itself. The video isn’t uploaded or
-            stored anywhere. Only the face check hands it on, to the service you run yourself, which doesn’t keep it.
+            stored anywhere.
+            {!ONLINE && " Only the face check hands it on, to the service you run yourself, which doesn’t keep it."}
           </p>
-          <p>
-            To find the face, that service uses MediaPipe, which sends Google{" "}
-            <a href="https://developers.google.com/edge/mediapipe/solutions/privacy" className="underline underline-offset-4 hover:text-soft">
-              statistics about its use
-            </a>
-            , but no images.
-          </p>
+          {ONLINE ? (
+            <p>
+              GitHub hosts this page and{" "}
+              <OutLink href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">
+                stores the IP address
+              </OutLink>{" "}
+              of every visitor for security. The address of a result contains the hash of the video, so GitHub can see
+              that too when you load one.
+            </p>
+          ) : (
+            <p>
+              To find the face, that service uses MediaPipe, which sends Google{" "}
+              <OutLink href="https://developers.google.com/edge/mediapipe/solutions/privacy">statistics about its use</OutLink>,
+              but no images.
+            </p>
+          )}
           <p>
             Results stay in this browser, with a few small pictures from the video, until you remove them from the list.
             Nobody else gets them.
           </p>
         </Part>
+
+        <p className="border-t border-line pt-6 text-soft">
+          This page contains <OutLink href={publicFile("licences.txt")}>software and fonts by others</OutLink>.
+        </p>
       </div>
     </main>
   );

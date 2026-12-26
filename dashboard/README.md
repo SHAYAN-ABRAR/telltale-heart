@@ -2,6 +2,8 @@
 
 Was this video edited? The dashboard opens it in your browser, looks at every single frame, and shows where the file or its picture was changed. It is part of [Telltale Heart](../README.md): if the Python service of the main project is running, the dashboard also checks faces for a pulse.
 
+**[Open the dashboard online](https://shayan-abrar.github.io/telltale-heart/)**, without installing anything. Your video stays in your browser there as well. Only the face check is missing, because it needs Python.
+
 ![The result of a video in which two seconds were covered with earlier footage. The player stands at frame 260 with a red frame and the label "60 frames shown before". On the timeline below, the copy is red and the place it was taken from is outlined. The panel on the right says "Signs of manipulation" and lists three findings, each with two frames as evidence.](../docs/forensics.png)
 
 *In this clip two seconds were covered with earlier footage. The timeline marks the copy in red and outlines the place it was taken from. A click on a finding leads to its exact frame. [Where the clip comes from](#examples).*
@@ -10,7 +12,7 @@ Every number on the page is read or computed from the file you open. The same fi
 
 ## Start
 
-You need Node.js 22.13 or newer, and Chrome or Edge.
+To run it yourself you need Node.js 22.13 or newer, and a current Chrome, Edge or Firefox.
 
 ```
 cd dashboard
@@ -29,7 +31,7 @@ uv run telltale-heart serve --no-browser
 
 The dashboard looks for it at `http://127.0.0.1:8000`. Set the environment variable `FORENSICS_API_URL` for `npm start` if it runs elsewhere.
 
-It was built and tested on Windows 11 with Node.js 26 and Chrome 158. Firefox, Safari, macOS and Linux are untested.
+It was built and tested on Windows 11 with Node.js 26, Chrome 158 and Firefox 162. Safari, macOS and Linux are untested.
 
 ## The pages
 
@@ -105,7 +107,7 @@ The limits were set with these seven clips, so expect less on others. For false 
 
 ## Limits
 
-- **Codecs:** Chrome decodes H.264, VP8, VP9 and AV1. HEVC needs a video card that supports it. For anything else, such as ProRes, you still get the hash, the metadata and the list of frames, and the page says that the pixels weren't measured.
+- **Codecs:** Chrome decodes H.264, VP8, VP9 and AV1. HEVC needs a video card that supports it. For anything else, such as ProRes, you still get the hash, the metadata and the list of frames, and the page says that the pixels weren't measured. Firefox on Android decodes nothing for a page, so use another browser there.
 - **Length:** the pixels of the first 200,000 frames are measured, which is almost two hours at 30 frames a second. Repeats are searched in the first 20,000. A check that has seen only a part of the video doesn't pass it, but shows as "not judged".
 - **Damaged files:** measuring ends at the first frame that can't be decoded. The viewer still shows the intact frames after it.
 - **Speed:** a file of 770 MB with 14,160 frames took 68 seconds on the test computer. You can already step through it after 3.
@@ -138,6 +140,18 @@ Timecodes are `HH:MM:SS:FF`, counted from the first frame in the file. Frame num
 
 Inside the inspector, ↑ ↓ Home and End scroll it instead.
 
+## The online version
+
+[GitHub Pages](https://shayan-abrar.github.io/telltale-heart/) serves the dashboard as plain files, without a server. That makes three differences:
+
+- It doesn't check faces, and says so next to every result.
+- GitHub [stores the IP address](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection) of every visitor for security.
+- The security policy is part of the page instead of a header, so it covers the page but not its web worker.
+
+[`pages.yml`](../.github/workflows/pages.yml) publishes it again whenever this folder changes on `main`, if the linter, the unit tests and the build succeed. It doesn't run the browser tests, so do that before you push.
+
+To publish a copy under another name, change the path in [`online.env`](online.env), and choose "GitHub Actions" as the source under Settings, Pages. [`lib/site.ts`](lib/site.ts) holds what the pages need to know about the difference.
+
 ## The interface to the face check
 
 [`services/forensicsApi.ts`](services/forensicsApi.ts) defines every type and state, and checks each answer before the page uses it. The page calls its own server, which passes the request on to `FORENSICS_API_URL`:
@@ -164,8 +178,9 @@ By default only your own computer can open the dashboard. `npm start -- -H 0.0.0
 ```
 npm test
 npm run lint
+npm run build:online
 npm run build
 npm run test:e2e
 ```
 
-`npm test` checks the measurements and rules on small computed films and takes five seconds. `npm run test:e2e` drives the built page in Chrome with real files in every format, which it first makes with FFmpeg. Every test frame carries its number in the picture, so the tests read from the screen which frame is really shown. It needs [uv](https://docs.astral.sh/uv/) and a `uv sync` in the main folder, and takes about a minute, the first time a little longer.
+`npm test` checks the measurements and rules on small computed films and takes five seconds. `npm run build:online` writes the online version to `out/`. It uses `.next/` on the way, so `npm run build` has to come after it. `npm run test:e2e` drives both versions in Chrome with real files in every format, which it first makes with FFmpeg. Every test frame carries its number in the picture, so the tests read from the screen which frame is really shown. It needs [uv](https://docs.astral.sh/uv/) and a `uv sync` in the main folder, and takes about two minutes, the first time a little longer.

@@ -4,6 +4,8 @@
 
 With every heartbeat your skin changes colour by about a tenth of a percent. You can't see it, but a camera can. On a real face it happens everywhere at once, because one heart drives it all. This app finds that pulse in a video, checks whether the face shares it, and shows where it is missing.
 
+**Try it online:** the [forensics dashboard](https://shayan-abrar.github.io/telltale-heart/) checks a video for cuts and repeated footage in your browser. The heartbeat check needs Python, so [install the app](#quick-start) for that.
+
 ![One recording of a real person, shown three times with 77 small lights spread over the face. In the original, 75 lights are on and blink together. In the simulated deepfake all are off. In the simulated lip-sync fake 39 are on, and all of those around the mouth and chin are off.](docs/pulse-map.gif)
 
 *The pulse map in the app. A light is on, and blinks with the heart, where that patch of skin beats with the rest of the face. All three are the same recording of a [real person](#sources-and-licences). In the two simulated fakes, random flicker replaces the heartbeat. You can't see the difference, but the app can.*

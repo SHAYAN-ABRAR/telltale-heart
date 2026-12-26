@@ -2,12 +2,13 @@ import { expect, type Page } from "@playwright/test";
 import { button, expectFrame, finished, headline, numberIn, open, overview, path, rows, sha256, test, text } from "./app";
 
 const title = (page: Page) => page.getByRole("heading", { level: 1 });
-const address = (name: string) => `/video?id=${sha256(name)}`;
+/** The version for GitHub Pages has a slash at the end of every path. */
+const address = (name: string) => new RegExp(`/video/?\\?id=${sha256(name)}$`);
 
 test.describe("the list of videos", () => {
   test("takes the place of the introduction", async ({ page }) => {
     const introduction = button(page, /4 seconds are missing here/);
-    await page.goto("/");
+    await page.goto("./");
     await expect(introduction).toBeVisible();
     await open(page, "clean.mp4");
     await overview(page);
@@ -164,9 +165,9 @@ test.describe("the address", () => {
   });
 
   test("of nothing offers to choose a video", async ({ page }) => {
-    await page.goto("/video");
+    await page.goto("./video");
     await expect(title(page)).toHaveText("No video is open");
-    await page.goto("/video?id=unknown");
+    await page.goto("./video?id=unknown");
     await expect(title(page)).toHaveText("This result isn’t stored here");
     await open(page, "clean.mp4");
     await expectFrame(page, 0);
@@ -191,7 +192,7 @@ test.describe("the examples show what they promise", () => {
   ];
   for (const { card, name, result, at, edits } of examples)
     test(name, async ({ page }) => {
-      await page.goto("/");
+      await page.goto("./");
       await button(page, new RegExp(card)).click();
       await expect(title(page)).toHaveText(name);
       await finished(page);
@@ -206,7 +207,7 @@ test.describe("the examples show what they promise", () => {
     });
 
   test("the picture at the top leads to the first one", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     await button(page, /4 seconds are missing here/).click();
     await expect(title(page)).toHaveText("launch.mp4");
   });
@@ -235,7 +236,7 @@ test("a click beside a mark on the timeline leads to its frame", async ({ page }
 });
 
 test("the guide explains every check", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("./");
   await page.getByRole("link", { name: "Guide" }).click();
   await expect(title(page)).toHaveText("Guide");
   await expect(page.getByRole("region", { name: "The ten checks" }).getByRole("term")).toHaveCount(10);

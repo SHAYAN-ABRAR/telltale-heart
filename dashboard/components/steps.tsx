@@ -1,5 +1,6 @@
 import { Check, Circle, LoaderCircle, X } from "lucide-react";
 import { bytes, count, duration, plural } from "@/lib/format";
+import { ONLINE } from "@/lib/site";
 import { STEP_IDS, type Audit, type StepState } from "@/lib/use-audit";
 import type { StepId } from "@/lib/protocol";
 import type { FaceState } from "@/services/forensicsApi";
@@ -95,11 +96,13 @@ export function Steps({ audit }: { audit: Audit }) {
           </Row>
         );
       })}
-      <Row title="Face pulse" status={faceStatus} text={faceText}>
-        {audit.face.status === "running" && (
-          <Progress done={audit.face.seconds} total={audit.face.total} label="Face pulse" />
-        )}
-      </Row>
+      {!ONLINE && (
+        <Row title="Face pulse" status={faceStatus} text={faceText}>
+          {audit.face.status === "running" && (
+            <Progress done={audit.face.seconds} total={audit.face.total} label="Face pulse" />
+          )}
+        </Row>
+      )}
     </ol>
   );
 }

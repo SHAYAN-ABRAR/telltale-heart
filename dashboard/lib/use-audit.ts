@@ -6,6 +6,7 @@ import type { Container } from "./container";
 import { FramePlayer } from "./player";
 import type { AuditMessage, AudioTrack, ErrorCode, Picture, StepId, VideoTrack } from "./protocol";
 import type { MediaTrack } from "./signatures";
+import { ONLINE } from "./site";
 import { PIXEL_COLUMNS, type Check, type Frames } from "./types";
 
 export interface StepState {
@@ -59,6 +60,10 @@ export const isBusy = ({ status, face }: Audit) => status === "running" || face.
 const WAITING: StepState = { status: "waiting", done: 0, total: null, ms: 0 };
 export const STEP_IDS: StepId[] = ["type", "hash", "container", "index", "pixels"];
 
+const FACE_AT_START: FaceState = ONLINE
+  ? { status: "skipped", reason: "The online version doesn’t check faces, so this result can’t rule out a deepfake." }
+  : { status: "checking" };
+
 type Action =
   | { type: "start"; file: File; at: Date }
   | { type: "restore"; audit: Audit }
@@ -91,7 +96,7 @@ function reduce(audit: Audit | null, action: Action): Audit | null {
       checks: [],
       partial: null,
       error: null,
-      face: { status: "checking" },
+      face: FACE_AT_START,
     };
   }
   if (action.type === "reset" || !audit) return null;
@@ -176,7 +181,7 @@ export function useAudit() {
           case "step":
             return dispatch({ type: "step", id: data.step, state: { status: "done", done: data.done, ms: data.ms } });
           case "container":
-            void runFace(file);
+            if (!ONLINE) void runFace(file);
             return dispatch({ type: "change", change: { container: data.container } });
           case "hash":
             return dispatch({ type: "change", change: { hash: data.hash } });

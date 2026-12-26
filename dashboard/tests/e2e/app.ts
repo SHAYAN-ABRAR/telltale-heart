@@ -26,7 +26,7 @@ export const text = (page: Page, content: string | RegExp, exact = false) => pag
 export const finished = (page: Page) => expect(page.getByRole("status").first()).toContainText("Audit finished", { timeout: 20_000 });
 
 export async function open(page: Page, name: string, wait = true) {
-  if (page.url() === "about:blank") await page.goto("/");
+  if (page.url() === "about:blank") await page.goto("./");
   const dialog = page.waitForEvent("filechooser");
   await button(page, /^(Choose|Check) a.* video$/).click();
   await (await dialog).setFiles(path(name));

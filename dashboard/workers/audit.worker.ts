@@ -361,7 +361,8 @@ async function audit(file: File): Promise<void> {
       }
       if (reason) send({ type: "partial", reason });
     } else {
-      send({ type: "partial", reason: `This browser can’t decode ${video.codecName}, so the pixels were not measured.` });
+      const what = typeof VideoDecoder === "undefined" ? "video" : codecName;
+      send({ type: "partial", reason: `This browser can’t decode ${what}, so the pixels were not measured.` });
     }
     const checks = checkPixels(frames, areas);
     send({ type: "checks", checks });

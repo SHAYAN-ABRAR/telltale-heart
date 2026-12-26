@@ -35,7 +35,7 @@ export function VideoPage() {
   // From now on the address leads to this result, also after a reload.
   const finished = !id && audit?.status === "done" ? audit.hash : null;
   useEffect(() => {
-    if (finished) window.history.replaceState(null, "", `/video?id=${finished}`);
+    if (finished) window.history.replaceState(null, "", `?id=${finished}`);
   }, [finished]);
 
   const name = shown?.file.name;

@@ -322,7 +322,7 @@ test("shows real progress, and cancelling leads back to the start", async ({ pag
 
 test("a dropped file opens, also in place of another one", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.goto("/");
+  await page.goto("./");
   const drop = async (name: string) => {
     const content = readFileSync(path(name)).toString("base64");
     const transfer = await page.evaluateHandle(
@@ -487,6 +487,7 @@ test.describe("the face check", () => {
     await dialog.getByRole("button", { name: "Stop and open" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("clean.mp4");
     await expect(text(page, "Can’t tell")).toBeVisible({ timeout: 30_000 });
+    await finished(page); // there is no second check while one is running
     await overview(page);
     await rows(page).getByRole("link", { name: "face.mp4" }).click();
     await expect(text(page, "This check was stopped before it had a result.")).toBeVisible();
@@ -495,7 +496,7 @@ test.describe("the face check", () => {
   });
 
   test("gives no verdict without a service", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("./");
     await button(page, "Face check: Not connected").click();
     await expect(page.getByText("Start it in the main folder of the project:")).toBeVisible();
     await page.keyboard.press("Escape");

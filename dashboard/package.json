@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "next dev -H localhost",
     "build": "next build",
+    "build:online": "node --env-file=online.env node_modules/next/dist/bin/next build",
     "start": "next start -H localhost",
     "lint": "eslint",
     "test": "vitest run",

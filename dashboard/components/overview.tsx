@@ -7,6 +7,7 @@ import { useState } from "react";
 import { CUT, EXAMPLES, loadExample } from "@/lib/examples";
 import { bytes, count, duration } from "@/lib/format";
 import type { VideoEntry } from "@/lib/history";
+import { ONLINE, publicFile } from "@/lib/site";
 import type { Level } from "@/lib/types";
 import type { Verdict } from "@/lib/verdict";
 import { useApp } from "./app-provider";
@@ -59,7 +60,7 @@ export function Overview() {
                 >
                   <span className="relative block aspect-video w-full overflow-hidden bg-black">
                     <Image
-                      src={`/examples/${name.replace("mp4", "webp")}`}
+                      src={publicFile(`examples/${name.replace("mp4", "webp")}`)}
                       alt=""
                       fill
                       loading="eager"
@@ -86,8 +87,11 @@ export function Overview() {
   );
 }
 
-const FILES =
-  "MP4, MOV, WebM or MKV. The video is measured in this browser and isn’t uploaded. Only the face check hands it on, to the service you run yourself.";
+const FILES = `MP4, MOV, WebM or MKV. The video is measured in this browser and isn’t uploaded. ${
+  ONLINE
+    ? "Faces aren’t checked for deepfakes in this online version."
+    : "Only the face check hands it on, to the service you run yourself."
+}`;
 
 /** For people who have checked a video before. Their list follows right below. */
 function Start() {
@@ -119,8 +123,8 @@ function Hero({ ready, onExample }: { ready: boolean; onExample: (name: string) 
       <div className="flex flex-col justify-center p-6 md:p-10">
         <h1 className="text-[40px] leading-[1.05] font-semibold tracking-[-0.035em] md:text-[46px]">Was this video edited?</h1>
         <p className="mt-4 max-w-[50ch] text-[15px] leading-6 text-soft">
-          Open it, and every single frame is measured for cuts, repeated footage and other traces of editing. If it
-          shows a face, that can be checked for a pulse.
+          Open it, and every single frame is measured for cuts, repeated footage and other traces of editing.
+          {!ONLINE && " If it shows a face, that can be checked for a pulse."}
         </p>
         <div className="mt-7 flex flex-wrap items-center gap-x-4 gap-y-3">
           <Button kind="primary" className="h-11 px-5 text-sm" onClick={choose}>
@@ -148,7 +152,7 @@ function Cut({ onOpen }: { onOpen: () => void }) {
         {frames.map((frame) => (
           <span key={frame} className="relative overflow-hidden">
             <Image
-              src={`/examples/cut-${frame}.webp`}
+              src={publicFile(`examples/cut-${frame}.webp`)}
               alt=""
               fill
               loading="eager"
@@ -182,7 +186,9 @@ const GROUPS: [Level, string][] = [
 ];
 
 /** The columns of the list, from large screens on. */
-const COLUMNS = "lg:grid-cols-[112px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_128px_32px]";
+const COLUMNS = ONLINE
+  ? "lg:grid-cols-[112px_minmax(0,1.5fr)_minmax(0,1fr)_128px_32px]"
+  : "lg:grid-cols-[112px_minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,0.8fr)_128px_32px]";
 
 function Videos({ videos }: { videos: VideoEntry[] }) {
   const { remove } = useApp();
@@ -227,7 +233,7 @@ function Videos({ videos }: { videos: VideoEntry[] }) {
         <div aria-hidden="true" className={`hidden gap-6 border-b border-line px-4 py-2 text-xs text-faint lg:grid ${COLUMNS}`}>
           <span className="col-span-2">Video</span>
           <span>File integrity</span>
-          <span>Face</span>
+          {!ONLINE && <span>Face</span>}
           <span>Checked</span>
         </div>
         <ul className="divide-y divide-line">
@@ -286,9 +292,11 @@ function Row({ video, onRemove }: { video: VideoEntry; onRemove: () => void }) {
         <Result verdict={integrity} />
         <SignalBars levels={levels} className="mt-2 h-5 max-w-36" />
       </div>
-      <div className="min-w-0 max-lg:col-start-2">
-        <Result verdict={face} name="Face" />
-      </div>
+      {!ONLINE && (
+        <div className="min-w-0 max-lg:col-start-2">
+          <Result verdict={face} name="Face" />
+        </div>
+      )}
       <p className="text-soft max-lg:hidden">
         {DATE.format(checkedAt)}
         <span className="block text-faint">{TIME.format(checkedAt)}</span>

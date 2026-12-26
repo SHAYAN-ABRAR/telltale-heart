@@ -3,13 +3,14 @@ import { CHECKS, measurement } from "@/lib/checks";
 import { shotsOf } from "@/lib/filmstrip";
 import { count, duration } from "@/lib/format";
 import type { Picture } from "@/lib/protocol";
+import { INSTALL, ONLINE } from "@/lib/site";
 import { timecode } from "@/lib/timecode";
 import type { Check, Finding, Frames } from "@/lib/types";
 import type { Audit } from "@/lib/use-audit";
 import { faceVerdict, integrity, type Verdict } from "@/lib/verdict";
 import { FACE_LIMITS, type FaceReport } from "@/services/forensicsApi";
 import { Steps } from "./steps";
-import { Button, LevelIcon, LEVELS, Shot, SignalBars, tally } from "./ui";
+import { Button, LevelIcon, LEVELS, OutLink, Shot, SignalBars, tally } from "./ui";
 
 interface Props {
   audit: Audit;
@@ -47,6 +48,11 @@ export function VerdictTab({ audit, findings, onSeek, onRetryFace }: Props) {
 
         {status !== "failed" && (
           <Result title="Face authenticity" verdict={faceVerdict(face)}>
+            {ONLINE && (
+              <p className="mt-2">
+                <OutLink href={INSTALL}>Check faces on your own computer</OutLink>
+              </p>
+            )}
             {face.status === "offline" && (
               <p className="mt-2 text-soft">
                 To connect it, run <code className="figures text-xs text-ink">uv run telltale-heart serve</code> in the main
